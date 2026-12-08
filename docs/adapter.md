@@ -128,6 +128,43 @@ Each face costs flash only in apps that link it; the adapter ships none.
 With `LV_USE_TINY_TTF`, `lv_tiny_ttf_create_data()` can instead render a
 `.ttf` kept in flash at any size, at the cost of a glyph cache in RAM.
 
+### Missing glyphs and fallback fonts
+
+LVGL's built-in Montserrat fonts only include ASCII (`0x20-0x7E`), `°`
+(`0xB0`), `•` (`0x2022`) and `LV_SYMBOL_*` icons. To keep common symbols
+from drawing as empty boxes:
+
+- `Text` drops invisible Unicode variation selectors (`U+FE0E`, `U+FE0F`),
+  such as the trailing selector on `☀️`.
+- `Theme::fallback` defaults to `a2ui_lvgl::symbol_fallback_font()`, which
+  `Surface` chains onto every font in the theme (via `lv_font_t::fallback`,
+  after any fallback a font already has). It rasterizes a small set of
+  arrows (`← ↑ → ↓ ↔`), stars (`★ ☆`), weather symbols (`☀ ☁ ⛅ ⚡ ❄`),
+  checkmarks (`✓ ✔ ✕ ✖ ⚠`), dashes (`– —`), curly quotes (`‘ ’ “ ”`),
+  ellipsis (`…`), middle dot (`·`) and math signs (`± × ÷ −`) at each
+  font's size with no persistent glyph cache.
+
+For characters outside that set — accented Latin (`0xA0-0xFF`,
+`0x0100-0x017F`), Greek/Cyrillic (`0x0370-0x04FF`), currency or
+typographic symbols (`0x2000-0x21FF`), CJK, or full emoji — convert a font
+covering the ranges you need with `lv_font_conv` and assign it to
+`Theme::fallback` (or set `lv_font_t::fallback` on individual fonts;
+`Surface` preserves any existing fallback ahead of `Theme::fallback`):
+
+```sh
+npx lv_font_conv --font NotoSansSymbols2-Regular.ttf --size 14 --bpp 4 \
+  --range 0x2190-0x21FF,0x2600-0x26FF --format lvgl --lv-include lvgl.h \
+  -o lv_font_symbols_14.c
+```
+
+```cpp
+LV_FONT_DECLARE(lv_font_symbols_14);
+
+a2ui_lvgl::Theme theme = a2ui_lvgl::Theme::light();
+theme.fallback = &lv_font_symbols_14;  // or nullptr to disable fallback
+config.theme = &theme;
+```
+
 ## Host hooks
 
 Host hooks (`SurfaceConfig::services`): an `ImageLoader` for `Image`
@@ -149,8 +186,11 @@ accessibility API.
   and code runs need the theme to provide those fonts; the built-in
   Montserrat fonts have none, so the markers are stripped and the run uses
   the body font ([Bold and italic](#bold-and-italic) shows how to add
-  them). Glyphs outside the fonts' ranges (emoji, stars) show as
-  boxes.
+  them). Variation selectors (`U+FE0E`, `U+FE0F`) are dropped, and
+  `Theme::fallback` draws common arrows, stars, weather and punctuation
+  symbols by default; glyphs outside both the theme's fonts and its fallback
+  (most emoji, non-Latin scripts) show as boxes
+  ([Missing glyphs and fallback fonts](#missing-glyphs-and-fallback-fonts)).
 - `Icon` maps names to `LV_SYMBOL_*` glyphs with ASCII stand-ins. An
   `svgPath` icon is filled (nonzero rule, antialiased) from its 24 x 24 view
   box into a `Theme::icon_size` alpha mask (576 bytes at 24 px) and tinted
@@ -167,6 +207,9 @@ accessibility API.
 - LVGL flex items cannot shrink, so a Row narrows its `Text` children
   itself after each layout pass: when the children overflow, each plain
   text gives up width in proportion to its natural width, down to its
-  longest word, and wraps. Other children (buttons, images, nested rows
-  sized to their content) keep their width, and Markdown text with several
-  blocks or fonts shares the free space with the other full-width children.
+  longest word, and breaks long words if even those do not fit. A Row also
+  accounts for grown children's horizontal margins so they do not push the
+  last child past the edge. Non-grown fixed children (buttons, small images,
+  nested rows sized to their content) keep their width, and Markdown text
+  with several blocks or fonts shares the free space with the other
+  full-width children.

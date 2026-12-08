@@ -538,6 +538,37 @@ void test_row_text_wraps() {
   f.send(update(R"([{"id":"t1","component":"Text","text":"Short"}])").c_str());
   CHECK(lv_obj_get_style_max_width(t1, LV_PART_MAIN) == lv_pct(100));
   CHECK(lv_obj_get_height(t1) < 2 * line);
+
+  // Grown children with leaf margins (Markdown span, Image, weighted Text) must
+  // not push the last child past the row edge (issue #16).
+  f.send(update(R"([{"id":"root","component":"Column","children":["rg1","rg2","rg3","rn"]},
+    {"id":"rg1","component":"Row","children":["g1a","g1b","g1c"]},
+    {"id":"g1a","component":"Text","text":"Apple"},
+    {"id":"g1b","component":"Text","text":" - Qty: "},
+    {"id":"g1c","component":"Text","text":"10"},
+    {"id":"rg2","component":"Row","children":["g2a","g2b","g2c","g2d"]},
+    {"id":"g2a","component":"Text","text":"1"},
+    {"id":"g2b","component":"Image","url":"https://example.com/a.png","fit":"cover"},
+    {"id":"g2c","component":"Column","children":["g2t"]},
+    {"id":"g2t","component":"Text","text":"Track title"},
+    {"id":"g2d","component":"Text","text":"8:09"},
+    {"id":"rg3","component":"Row","children":["w1","w2","w3","w4"]},
+    {"id":"w1","component":"Text","text":"Asset","weight":2},
+    {"id":"w2","component":"Text","text":"Price","weight":1},
+    {"id":"w3","component":"Text","text":"24h Change","weight":1},
+    {"id":"w4","component":"Text","text":"Market Cap","weight":1},
+    {"id":"rn","component":"Row","children":["nc1","nc2"]},
+    {"id":"nc1","component":"Column","weight":1,"children":["nt"]},
+    {"id":"nt","component":"Text","text":"Left"},
+    {"id":"nc2","component":"Card","weight":1,"child":"nr"},
+    {"id":"nr","component":"Row","children":["nr1","nr2"]},
+    {"id":"nr1","component":"Text","text":"Celebrating"},
+    {"id":"nr2","component":"Text","text":"Alex Johnson"}])").c_str());
+  CHECK(right_edge(f.obj("g1c")) <= right_edge(f.obj("rg1")));
+  CHECK(right_edge(f.obj("g2d")) <= right_edge(f.obj("rg2")));
+  CHECK(right_edge(f.obj("w4")) <= right_edge(f.obj("rg3")));
+  // Narrow card where even the longest words overflow: labels break words rather than clipping.
+  CHECK(right_edge(f.obj("nr2")) <= right_edge(f.obj("nr")));
 }
 
 void test_svg_path_icon() {
@@ -675,8 +706,75 @@ void test_theme_emphasis_fonts() {
     if (std::strcmp(lv_span_get_text(span), "bold") == 0) bold = static_cast<const lv_font_t*>(v.ptr);
     if (std::strcmp(lv_span_get_text(span), "italic") == 0) italic = static_cast<const lv_font_t*>(v.ptr);
   }
-  CHECK(bold == &lv_font_montserrat_20);
-  CHECK(italic == &lv_font_montserrat_16);
+  CHECK(bold == f.view->theme().bold && bold->dsc == lv_font_montserrat_20.dsc);
+  CHECK(italic == f.view->theme().italic && italic->dsc == lv_font_montserrat_16.dsc);
+
+  // With fallback disabled, the exact font pointers pass through unwrapped.
+  theme.fallback = nullptr;
+  a2ui_lvgl::SurfaceConfig cfg2;
+  cfg2.theme = &theme;
+  Fixture f2(std::move(cfg2));
+  f2.send(kCreate);
+  f2.send(update(R"([{"id":"root","component":"Text","text":"plain **bold** *italic*"}])").c_str());
+  CHECK(f2.view->theme().bold == &lv_font_montserrat_20);
+  CHECK(f2.view->theme().italic == &lv_font_montserrat_16);
+}
+
+void test_missing_glyphs_and_fallback() {
+  // Default theme strips variation selectors and provides vector fallbacks for
+  // arrows, weather symbols and stars, scaled to each font's size (issue #17).
+  Fixture f;
+  f.send(kCreate);
+  f.send(update(R"([{"id":"root","component":"Column","children":["sun","cloud","arrow","stars"]},
+    {"id":"sun","component":"Text","text":"\u2600\ufe0f"},
+    {"id":"cloud","component":"Text","text":"\u26c5"},
+    {"id":"arrow","component":"Text","text":"## Vienna \u2192 New York"},
+    {"id":"stars","component":"Text","text":"\u2605\u2606\u2014\u00b7"}])").c_str());
+  // U+FE0F is stripped before rendering.
+  CHECK(label_text_is(f.obj("sun"), "\xE2\x98\x80"));
+
+  const lv_font_t* body = lv_obj_get_style_text_font(f.obj("sun"), LV_PART_MAIN);
+  const lv_font_t* heading = lv_obj_get_style_text_font(f.obj("arrow"), LV_PART_MAIN);
+  lv_font_glyph_dsc_t g_sun{}, g_cloud{}, g_arrow_body{}, g_arrow_h2{}, g_star{}, g_vs{};
+  CHECK(lv_font_get_glyph_dsc(body, &g_sun, 0x2600, 0) && !g_sun.is_placeholder && g_sun.box_w > 0);
+  CHECK(lv_font_get_glyph_dsc(body, &g_cloud, 0x26C5, 0) && !g_cloud.is_placeholder && g_cloud.box_w > 0);
+  CHECK(lv_font_get_glyph_dsc(body, &g_arrow_body, 0x2192, 0) && !g_arrow_body.is_placeholder);
+  CHECK(lv_font_get_glyph_dsc(heading, &g_arrow_h2, 0x2192, 0) && !g_arrow_h2.is_placeholder);
+  // Fallback glyph scales up to match the heading font.
+  CHECK(g_arrow_h2.box_h > g_arrow_body.box_h);
+  CHECK(lv_font_get_glyph_dsc(body, &g_star, 0x2605, 0) && !g_star.is_placeholder);
+  // Variation selectors in the fallback font take zero width.
+  CHECK(lv_font_get_glyph_dsc(body, &g_vs, 0xFE0F, 0) && g_vs.box_w == 0 && g_vs.adv_w == 0);
+  // Rasterizing a fallback glyph produces non-empty alpha coverage.
+  lv_draw_buf_t* buf = lv_draw_buf_create(g_sun.box_w, g_sun.box_h, LV_COLOR_FORMAT_A8, LV_STRIDE_AUTO);
+  CHECK(buf != nullptr);
+  if (buf) {
+    const void* bmp = lv_font_get_glyph_bitmap(&g_sun, buf);
+    CHECK(bmp == buf);
+    bool any_ink = false;
+    for (uint32_t y = 0; y < g_sun.box_h && !any_ink; ++y) {
+      for (uint32_t x = 0; x < g_sun.box_w; ++x) {
+        if (buf->data[y * buf->header.stride + x] > 0) {
+          any_ink = true;
+          break;
+        }
+      }
+    }
+    CHECK(any_ink);
+    lv_draw_buf_destroy(buf);
+  }
+
+  // Disabling fallback leaves variation selectors stripped in Text, while missing symbols are absent.
+  a2ui_lvgl::Theme plain = a2ui_lvgl::Theme::light();
+  plain.fallback = nullptr;
+  a2ui_lvgl::SurfaceConfig cfg;
+  cfg.theme = &plain;
+  Fixture f2(std::move(cfg));
+  f2.send(kCreate);
+  f2.send(update(R"([{"id":"root","component":"Text","text":"\u2600\ufe0e\ufe0f"}])").c_str());
+  CHECK(label_text_is(f2.obj("root"), "\xE2\x98\x80"));
+  lv_font_glyph_dsc_t g_missing{};
+  CHECK(!lv_font_get_glyph_dsc(f2.view->theme().body, &g_missing, 0x2192, 0));
 }
 
 }  // namespace
@@ -702,6 +800,7 @@ int main() {
     test_svg_path_icon();
     test_date_time_range();
     test_theme_emphasis_fonts();
+    test_missing_glyphs_and_fallback();
     lvgl_env::run(2);
     CHECK(lv_obj_get_child_count(lv_screen_active()) == 0);
     lv_display_delete(disp.display);

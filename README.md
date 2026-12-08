@@ -252,8 +252,10 @@ A2UI task.
 - `Video` and `AudioPlayer` render nothing. Register your own component to
   show a poster or a player.
 - `Image` shows a placeholder until your image loader delivers pixels.
-- The built-in fonts have no bold or italic, and no emoji. Bold and italic
-  work once you add the fonts; see
+- The built-in fonts have no bold or italic, and only a small built-in
+  symbol fallback (arrows, stars, weather, common punctuation) rather than
+  full emoji or non-Latin scripts. Bold, italic and custom fallback fonts
+  work once you add them; see
   [docs/adapter.md](docs/adapter.md#bold-and-italic).
 - A regular expression with an unanchored lookahead, such as `(?=.*x)`, takes
   time proportional to the square of the input length (inputs are capped at

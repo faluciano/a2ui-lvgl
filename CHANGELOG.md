@@ -19,6 +19,16 @@ minor versions may change the API.
 - `tools/stack_probe` takes other stress messages with
   `-DPROBE_STRESS_DIR=<dir>`, and both tools have the CrowPanel's settings
   (`sdkconfig.board.crowpanel_p4`).
+- `Row` no longer clips its last child on narrow cards (#16): `fit_row_children`
+  accounts for grown children's horizontal margins (which LVGL's flex layout
+  omits from its grow budget) and breaks long words when even the children's
+  longest words exceed the row width.
+- Missing glyphs in `Text` no longer draw as boxes for common symbols (#17):
+  `Text` drops invisible variation selectors (`U+FE0E`, `U+FE0F`), and
+  `Theme::fallback` defaults to `symbol_fallback_font()`, a built-in vector
+  fallback (arrows, stars, weather, dashes, quotes, checkmarks, middle dot,
+  math signs) chained by `Surface` at each theme font's size. Documented in
+  `docs/adapter.md`.
 
 ## 0.2.0
 

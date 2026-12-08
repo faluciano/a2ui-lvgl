@@ -33,6 +33,7 @@ void set_default_fonts(Theme* t) {
 #endif
   // h4..h6 use the body font, as do bold, italic and code: the built-in
   // fonts have no such faces. Applications with richer fonts set them.
+  t->fallback = symbol_fallback_font();
 }
 
 }  // namespace

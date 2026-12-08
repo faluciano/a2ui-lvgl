@@ -142,6 +142,7 @@ class Surface {
   uint32_t next_serial() { return ++serial_; }
 
  private:
+  void apply_font_fallback();
   void on_root(const a2ui::NodePtr& root);
   void show_root_pending();
   void clear_root_pending();
@@ -151,6 +152,7 @@ class Surface {
   a2ui::SurfaceModel* model_;
   SurfaceConfig config_;
   Theme theme_;
+  std::vector<lv_font_t> font_wrappers_;
   lv_obj_t* container_ = nullptr;
   lv_obj_t* pending_obj_ = nullptr;
   std::unique_ptr<a2ui::NodeResolver> resolver_;
