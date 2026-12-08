@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Builds the ESP-IDF examples and tools/stack_probe for each supported target
 # so device-only compiler errors (e.g. uint32_t being `long` on Xtensa/RISC-V)
-# are caught.
+# are caught. tools/board_bench (headless) is built for esp32p4 and esp32s3,
+# and only when third_party/a2ui is checked out: it embeds the upstream
+# examples.
 #
 #   tools/build_examples.sh [target ...]     default: esp32s3 esp32c3 esp32p4 esp32
 #
@@ -21,9 +23,16 @@ if ! command -v idf.py >/dev/null 2>&1; then
 fi
 
 status=0
-for example in "$root"/examples/*/ "$root"/tools/stack_probe/; do
+for example in "$root"/examples/*/ "$root"/tools/stack_probe/ "$root"/tools/board_bench/; do
   name="$(basename "$example")"
   for target in "${targets[@]}"; do
+    if [ "$name" = board_bench ]; then
+      case "$target" in esp32p4|esp32s3) ;; *) continue ;; esac
+      if [ ! -d "$root/third_party/a2ui/catalogs/basic/v1/examples" ]; then
+        printf '%-20s %-8s skipped (needs third_party/a2ui)\n' "$name" "$target"
+        continue
+      fi
+    fi
     log="$root/build/examples/$name-$target.log"
     mkdir -p "$(dirname "$log")"
     printf '%-20s %-8s ' "$name" "$target"

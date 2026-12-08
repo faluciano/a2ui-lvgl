@@ -50,9 +50,60 @@ idf.py -p PORT flash monitor
 ```
 
 The target's `sdkconfig.defaults.<target>` turns on PSRAM. No display is
-needed.
+needed. A board may need more settings than the target's defaults:
+`sdkconfig.board.crowpanel_p4` holds those of the Elecrow CrowPanel Advanced
+7" (ESP32-P4 silicon before v3, 360 MHz, hex-mode PSRAM at 200 MHz):
+
+```sh
+idf.py -DIDF_TARGET=esp32p4 \
+  -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.board.crowpanel_p4" build
+```
+
+To measure other stress messages, generate a pair with `gen_stress.py` (the
+surface ids must stay `stress25` and `stress50`) and pass their directory
+with `-DPROBE_STRESS_DIR=<dir>`. The function call figures in
+docs/porting.md came from two pairs:
+
+```sh
+# One-level cards whose check nests 5 calls (s25) and 21 calls (s50):
+./gen_stress.py <dir>/stress25.json 1 0 4 stress25
+./gen_stress.py <dir>/stress50.json 1 0 20 stress50
+# The deep cards with a 21-call check:
+./gen_stress.py <deep>/stress25.json 25 46 20 stress25
+./gen_stress.py <deep>/stress50.json 50 46 20 stress50
+
+idf.py -DPROBE_STRESS_DIR=<dir> build    # add the board's SDKCONFIG_DEFAULTS as above
+```
 
 ## Output
+
+ESP32-P4 board (CrowPanel Advanced 7", chip rev v1.3), ESP-IDF v6.0.3,
+catalog parsed into RAM:
+
+```
+PROBE-START internal heap free 588839, Json catalog
+PROBE-STACK catalog  used   6460 of 131072 bytes; heap kept +149624; internal heap free 457395, min 425364
+PROBE-STACK coffee   used   8488 of 131072 bytes; heap kept  +78460; internal heap free 457307, min 425276
+PROBE-STACK s25-proc used  13660 of 131072 bytes; heap kept  +33344; internal heap free 457307, min 425276
+PROBE-STACK s25-rend used  20172 of 131072 bytes; heap kept +112724; internal heap free 457219, min 425188
+PROBE-STACK s50-proc used  23260 of 131072 bytes; heap kept  +58864; internal heap free 457219, min 425188
+PROBE-STACK s50-rend used  35772 of 131072 bytes; heap kept +243032; internal heap free 457131, min 425100
+PROBE-STACK input    used  35596 of 131072 bytes; heap kept    +848; internal heap free 457131, min 425100
+PROBE-DONE ok
+```
+
+With the compact catalog the `catalog` line reads `used 6616 ... heap kept
++16556`, and every other line stays within 20 bytes. With one-level cards
+whose checks nest 5 calls (`s25`) and 21 calls (`s50`), generated with
+`gen_stress.py <f> 1 0 4` and `<f> 1 0 20`:
+
+```
+PROBE-STACK s25-proc used  10056 of 131072 bytes; heap kept   +4120; internal heap free 457307, min 425276
+PROBE-STACK s25-rend used   8248 of 131072 bytes; heap kept  +11580; internal heap free 457219, min 425188
+PROBE-STACK s50-proc used  15176 of 131072 bytes; heap kept   +7128; internal heap free 457219, min 425188
+PROBE-STACK s50-rend used  21304 of 131072 bytes; heap kept  +14536; internal heap free 457131, min 425100
+PROBE-STACK input    used  22584 of 131072 bytes; heap kept    +360; internal heap free 457131, min 425100
+```
 
 ESP32-S3 in QEMU, ESP-IDF v6.0.3, catalog parsed into RAM:
 

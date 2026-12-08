@@ -24,12 +24,15 @@ use the value you pass to `MessageProcessor::tick()`, not a system clock.
 
 ## Memory on ESP-IDF
 
-The figures in this section were measured with ESP-IDF v6.0.3 and the example's
-`sdkconfig.defaults` (`-Os`), in Espressif's QEMU emulation of the ESP32-S3
-(octal PSRAM) and the ESP32-C3. The library runs on an ESP32-P4 board, but
-these figures have not been measured on hardware yet.
+The figures in this section were measured with ESP-IDF v6.0.3 and `-Os` on
+an ESP32-P4 board (an Elecrow CrowPanel Advanced 7": ESP32-P4 rev v1.3 at
+360 MHz, 32 MB of hex-mode PSRAM at 200 MHz, a 1024x600 MIPI-DSI panel), and
+in Espressif's QEMU emulation of the ESP32-S3 (octal PSRAM) and the ESP32-C3.
+Each figure says which. Other boards have not been measured.
 [`tools/stack_probe`](../tools/stack_probe/README.md) reproduces the stack
-figures, in QEMU or on a board.
+figures, in QEMU or on a board, and
+[`tools/board_bench`](../tools/board_bench/README.md) the timings and
+per-card figures, on a board with a display.
 
 ### Reference counting
 
@@ -119,7 +122,7 @@ Catalog and processor: 25873 B in 146 blocks (host, 64-bit)     load(true)
 |---|---|
 | Basic catalog, compact | about 17 KB |
 | Basic catalog, parsed into RAM | about 150 KB |
-| A typical card (`13_coffee-order`), with its LVGL widgets | about 80 KB |
+| A typical card (`coffee-order`), with its LVGL widgets | about 80 KB |
 
 Almost every allocation is smaller than a few hundred bytes. With
 `CONFIG_SPIRAM_USE_MALLOC`, ESP-IDF serves a `malloc` smaller than
@@ -191,50 +194,96 @@ change these peaks.
 
 ### Stack
 
-Peak stack of a fresh task, measured on the ESP32-S3 with the catalog parsed
-into RAM:
+Peak stack of a fresh task, with the catalog parsed into RAM, on the ESP32-P4
+board and in QEMU's ESP32-S3:
 
-| What | Peak stack |
-|---|---|
-| Load the basic catalog | 6.9 KB |
-| A typical card (`13_coffee-order`): process the messages, build and draw the widgets | 9.3 KB |
-| A 25-level component tree: process / build and draw | 14.0 KB / 20.3 KB |
-| A 50-level tree, the default limit: process / build and draw | 23.6 KB / 35.7 KB |
-| Typing into a field of the 50-level card (binding, checks, re-resolution) | 35.2 KB |
+| What | ESP32-P4 (board) | ESP32-S3 (QEMU) |
+|---|---|---|
+| Load the basic catalog | 6.5 KB | 6.9 KB |
+| A typical card (`coffee-order`): process the messages, build and draw the widgets | 8.5 KB | 9.3 KB |
+| A 25-level component tree: process / build and draw | 13.7 KB / 20.2 KB | 14.0 KB / 20.3 KB |
+| A 50-level tree, the default limit: process / build and draw | 23.3 KB / 35.8 KB | 23.6 KB / 35.7 KB |
+| Typing into a field of the 50-level card (binding, checks, re-resolution) | 35.6 KB | 35.2 KB |
 
 The tree rows also nest the data model 46 levels and function calls 5 levels.
 Building the widget tree costs about 600 bytes per level of component
-nesting, so tree depth sets the requirement. On the ESP32-C3 (RISC-V) with
-the compact catalog, loading the catalog took 6.6 KB and the typical card
-8.5 KB.
+nesting, so tree depth sets the requirement. The compact catalog changes only
+its own load (6.6 KB on the ESP32-P4); every other row stays within 20 bytes.
+On the ESP32-C3 (RISC-V, QEMU) with the compact catalog, loading the catalog
+took 6.6 KB and the typical card 8.5 KB. Across all 43 upstream examples, the
+task that processed and drew them on the ESP32-P4 peaked at 11.7 KB.
 
 Function calls may nest deeper than 5 levels since 0.2.0, which follows
 upstream A2UI #4296: only the message nesting limit bounds them, which allows
-about 21 calls in one check. These figures predate that and were measured
-with 5. Evaluating each further call costs about 1.1 KB of stack on an x86-64
-host; on the device it has not been measured, and is expected to be smaller.
-A check nested to 21 calls on the leaf of a 50-level card can therefore need
-roughly 10 to 18 KB more than the table shows.
+about 21 calls in one check. On the ESP32-P4, a one-level card whose check
+nests 5 calls peaks at 10.1 KB while it is processed and 8.2 KB while it is
+drawn; with 21 calls, 15.2 KB and 21.3 KB, and 22.6 KB while typing into it.
+Each call beyond 5 costs about 320 bytes while processing and about 820
+bytes while drawing or typing. A check is evaluated outside the recursion
+over the component tree, so the two costs do not add up: the 50-level card
+with a 21-call check still peaks at 35.8 KB, and the 25-level card goes from
+13.7 to 15.2 KB (process) and from 20.2 to 21.3 KB (build and draw).
 
 Run everything that touches A2UI on one task: processing messages, building
 the `Surface`, and `lv_timer_handler()`, whose event handlers write bindings
-and re-resolve nodes. If an agent you do not control can send messages, keep
-function calls to 5 levels, as the figures assume, and give that task about
-**40 KB**. Or lower the component tree limit as well, in both places it is
-checked:
+and re-resolve nodes. If an agent you do not control can send messages, give
+that task about **40 KB**; that covers every default limit, 21-call checks
+included. Or lower the component tree limit, in both places it is checked:
 
 ```cpp
 a2ui::ValidationConfig validation = a2ui::ValidationConfig::strict();
-validation.max_call_depth = 5;              // as measured above
 validation.max_depth = 20;                  // reject deeper messages
+validation.max_call_depth = 5;              // optional, see below
 options.validation_config = validation;     // a2ui::MessageProcessorOptions
 
 config.resolver_options.max_depth = 20;     // a2ui_lvgl::SurfaceConfig
 ```
 
-From the two measurements, a tree limit of 20 needs about 18 KB; 24 KB
-leaves a margin. The limits on JSON nesting (64) and on message nesting (50) are fixed,
-and are already included in the figures above.
+From the measurements, a tree limit of 20 needs about 18 KB for the tree, but
+a 21-call check alone reaches 22.6 KB, so 24 KB leaves only a thin margin.
+`max_call_depth = 5` keeps checks near the 5-call figures (about 10 KB), and
+then 24 KB is comfortable. The limits on JSON nesting (64) and on message nesting (50) are
+fixed, and are already included in the figures above.
+
+### Time and memory per card on the ESP32-P4
+
+[`tools/board_bench`](../tools/board_bench/README.md) draws all 43 upstream
+basic catalog examples on the board's EK79007 1024x600 display, three side by side
+(313 px wide each), with the example's settings
+(`CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096`, catalog parsed into RAM). LVGL
+renders in software (RGB565, direct mode, two full-frame buffers in PSRAM,
+the DSI driver's avoid-tearing mode on a 56 Hz panel).
+
+| What | ESP32-P4 |
+|---|---|
+| Load the basic catalog | 37 ms; keeps 142.5 KB of internal RAM and 7 KB of PSRAM |
+| Parse a card's JSON | 0.5 to 3.5 ms |
+| Process its messages | 4 to 42 ms |
+| Build its widgets and lay them out | 1.4 to 85 ms |
+| Heap a card keeps, widgets included | 7.7 to 90.8 KB, all of it internal RAM |
+| `coffee-order` | parse 3.5, process 42.1, build 63.1 ms; 34 widgets; 89.9 KB |
+| First frame of a new screen of three cards | 33 to 79 ms |
+| Redraw the whole screen | 35.8, 53.7 or 71.5 ms (28, 18.6 or 14 fps) |
+| One `updateDataModel` that changes a bound `Text` | processed in 1.1 ms, on the panel in 19.5 ms (about 51 fps) |
+
+Redraw times are whole refresh periods: the driver waits for the panel's next
+refresh before a frame counts as done, so drawing time cannot be separated
+from that wait. With three of the heaviest cards on screen, 178 KB of
+internal RAM was free (162 KB at the lowest point). Drawing the first two
+screens again at the end, in the dark theme, returned free internal RAM to
+within 100 bytes of the first pass. With the example's settings none of a
+card's memory reaches PSRAM, so on a board with less internal RAM, move it
+there as described above.
+
+![Three upstream example cards on the ESP32-P4 board, light theme](images/esp32p4-contact-countdown-credit.png)
+
+![Three upstream example cards on the ESP32-P4 board, dark theme](images/esp32p4-dark-account-form-calendar.png)
+
+![Login form, Markdown and modal examples on the ESP32-P4 board](images/esp32p4-login-markdown-modal.png)
+
+*Framebuffer captures (`lv_snapshot`) from the board, sent over its serial
+console, not camera photos. The cards are upstream's examples with their
+sample data.*
 
 ## Building outside ESP-IDF
 

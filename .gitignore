@@ -11,3 +11,12 @@
 /tools/stack_probe/sdkconfig
 /tools/stack_probe/sdkconfig.old
 /tools/stack_probe/dependencies.lock
+/tools/board_bench/build/
+/tools/board_bench/managed_components/
+/tools/board_bench/sdkconfig
+/tools/board_bench/sdkconfig.old
+/tools/board_bench/dependencies.lock
+/tools/board_bench/shots/
+/tools/board_bench/*.log
+/tools/stack_probe/*.log
+/tools/stack_probe/variants/
