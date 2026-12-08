@@ -118,7 +118,7 @@ jobs:
       - uses: actions/checkout@v7
       # tools/board_bench embeds the upstream examples, so it needs that one.
       - name: Fetch the upstream examples for tools/board_bench
-        if: matrix.target == 'esp32p4'
+        if: matrix.target == 'esp32p4' || matrix.target == 'esp32s3'
         shell: bash
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"

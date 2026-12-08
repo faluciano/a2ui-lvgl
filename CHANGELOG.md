@@ -13,7 +13,9 @@ minor versions may change the API.
   stack covers every default limit, 21-call checks included.
 - `tools/board_bench`: draws all 43 upstream examples on a board's display
   and prints per-card times, heap, frame times, peak stack and screenshots.
-  CI builds it for the ESP32-P4.
+  Headless by default (any target, no frame times); the CrowPanel's panel
+  driver is selected by its `sdkconfig.board.crowpanel_p4`. CI builds it
+  headless for the ESP32-P4 and ESP32-S3.
 - `tools/stack_probe` takes other stress messages with
   `-DPROBE_STRESS_DIR=<dir>`, and both tools have the CrowPanel's settings
   (`sdkconfig.board.crowpanel_p4`).

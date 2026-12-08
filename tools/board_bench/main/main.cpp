@@ -4,7 +4,7 @@
 // Board bench for a2ui-lvgl: renders every upstream basic catalog example on
 // the board's display, three to a screen, and prints for each
 //   BENCH-CARD  parse, process and build times, widgets, heap kept
-//   BENCH-PAGE  first frame and full-screen redraw times
+//   BENCH-PAGE  first frame and full-screen redraw times (with a real panel)
 // then the peak stack of the task that did all of it, and screenshots
 // (SHOT-BEGIN ... SHOT-END, run-length encoded RGB565 in base64) that
 // shots.py turns into PNG files. See ../README.md.
@@ -37,9 +37,16 @@ namespace {
 
 constexpr uint32_t kStackBytes = 64 * 1024;
 constexpr int kPerPage = 3;
+constexpr int kPad = 12;  // screen padding and gap between columns
 constexpr int kRedraws = 20;
 
 lv_display_t* g_disp = nullptr;
+bool g_real_panel = false;
+
+// {"version":"1.0", <action>: <body>} as a one-message list.
+a2ui::Json message(const char* action, a2ui::Json body) {
+  return a2ui::Json::array({a2ui::Json::object({{"version", a2ui::Json("1.0")}, {action, std::move(body)}})});
+}
 
 // Time between LVGL's render start and render ready events. With the
 // CrowPanel's DSI driver (avoid_tearing) the flush waits for the next
@@ -135,8 +142,8 @@ bool run_page(Bench& b, int page, const Example* const* examples, int count, boo
   lv_obj_t* old = lv_screen_active();
   lv_obj_t* screen = lv_obj_create(nullptr);
   lv_obj_set_style_bg_color(screen, theme.background, 0);
-  lv_obj_set_style_pad_all(screen, 12, 0);
-  lv_obj_set_style_pad_column(screen, 12, 0);
+  lv_obj_set_style_pad_all(screen, kPad, 0);
+  lv_obj_set_style_pad_column(screen, kPad, 0);
   lv_obj_set_flex_flow(screen, LV_FLEX_FLOW_ROW);
   lv_screen_load(screen);
   lv_obj_delete(old);
@@ -182,7 +189,8 @@ bool run_page(Bench& b, int page, const Example* const* examples, int count, boo
 
     lv_obj_t* column = lv_obj_create(screen);
     lv_obj_remove_style_all(column);
-    lv_obj_set_size(column, (1024 - 12 * 4) / kPerPage, LV_PCT(100));
+    const int32_t hres = lv_display_get_horizontal_resolution(g_disp);
+    lv_obj_set_size(column, (hres - kPad * (kPerPage + 1)) / kPerPage, LV_PCT(100));
 
     a2ui_lvgl::SurfaceConfig config;
     config.registry = &a2ui_lvgl::basic_registry();
@@ -204,18 +212,25 @@ bool run_page(Bench& b, int page, const Example* const* examples, int count, boo
   lv_refr_now(g_disp);
   const int64_t t_first = now_us() - t0;
 
-  g_render_total = 0;
-  t0 = now_us();
-  for (int i = 0; i < kRedraws; ++i) {
-    lv_obj_invalidate(screen);
-    lv_refr_now(g_disp);
+  if (g_real_panel) {
+    g_render_total = 0;
+    t0 = now_us();
+    for (int i = 0; i < kRedraws; ++i) {
+      lv_obj_invalidate(screen);
+      lv_refr_now(g_disp);
+    }
+    const int64_t t_redraw = (now_us() - t0) / kRedraws;
+    const int64_t t_render = g_render_total / kRedraws;
+    printf("BENCH-PAGE %2d %-5s first frame %6.2f ms  full redraw %6.2f ms (%.1f fps; render events %6.2f ms)  widgets %" PRIu32
+           "  internal free %u  psram free %u\n",
+           page, dark ? "dark" : "light", ms(t_first), ms(t_redraw), 1000.0 / ms(t_redraw), ms(t_render),
+           count_widgets(screen), static_cast<unsigned>(free_internal()), static_cast<unsigned>(free_psram()));
+  } else {
+    // Headless: frame times would only measure drawing into a RAM buffer.
+    printf("BENCH-PAGE %2d %-5s widgets %" PRIu32 "  internal free %u  psram free %u\n", page,
+           dark ? "dark" : "light", count_widgets(screen), static_cast<unsigned>(free_internal()),
+           static_cast<unsigned>(free_psram()));
   }
-  const int64_t t_redraw = (now_us() - t0) / kRedraws;
-  const int64_t t_render = g_render_total / kRedraws;
-  printf("BENCH-PAGE %2d %-5s first frame %6.2f ms  full redraw %6.2f ms (%.1f fps; drawing %6.2f ms)  widgets %" PRIu32
-         "  internal free %u  psram free %u\n",
-         page, dark ? "dark" : "light", ms(t_first), ms(t_redraw), 1000.0 / ms(t_redraw), ms(t_render), count_widgets(screen),
-         static_cast<unsigned>(free_internal()), static_cast<unsigned>(free_psram()));
 
   // A typical live update: one value in the countdown card's data model
   // changes, the bound Text re-resolves, and LVGL redraws only that area.
@@ -225,20 +240,24 @@ bool run_page(Bench& b, int page, const Example* const* examples, int count, boo
     g_render_total = 0;
     t0 = now_us();
     for (int i = 0; i < kRedraws; ++i) {
-      char msg[160];
-      std::snprintf(msg, sizeof(msg),
-                    "[{\"version\":\"1.0\",\"updateDataModel\":{\"surfaceId\":\"gallery-countdown-timer\","
-                    "\"path\":\"/minutes\",\"value\":\"%02d\"}}]",
-                    31 - i);
+      char minutes[8];
+      std::snprintf(minutes, sizeof(minutes), "%02d", 31 - i);
+      a2ui::Json update = message("updateDataModel", a2ui::Json::object({{"surfaceId", a2ui::Json(card.surface_id)},
+                                                                         {"path", a2ui::Json("/minutes")},
+                                                                         {"value", a2ui::Json(minutes)}}));
       const int64_t p0 = now_us();
-      a2ui::Status st = b.processor->process_messages(a2ui::Json::parse(msg).value);
+      a2ui::Status st = b.processor->process_messages(update);
       t_proc += now_us() - p0;
       if (!st.ok()) printf("BENCH-WARN update: %s\n", st.error().message.c_str());
       lv_refr_now(g_disp);
     }
     const int64_t t_update = (now_us() - t0) / kRedraws;
-    printf("BENCH-UPDATE countdown-timer /minutes: process %.2f ms, drawing %.2f ms, process and redraw %.2f ms (%.1f fps)\n",
-           ms(t_proc / kRedraws), ms(g_render_total / kRedraws), ms(t_update), 1000.0 / ms(t_update));
+    if (g_real_panel) {
+      printf("BENCH-UPDATE countdown-timer /minutes: process %.2f ms, render events %.2f ms, process and redraw %.2f ms (%.1f fps)\n",
+             ms(t_proc / kRedraws), ms(g_render_total / kRedraws), ms(t_update), 1000.0 / ms(t_update));
+    } else {
+      printf("BENCH-UPDATE countdown-timer /minutes: process %.2f ms\n", ms(t_proc / kRedraws));
+    }
   }
 
   if (shot) {
@@ -254,11 +273,8 @@ bool run_page(Bench& b, int page, const Example* const* examples, int count, boo
   // Tear down: views first, then the surfaces, so the next page starts clean.
   for (auto& card : cards) {
     card.view.reset();
-    a2ui::Json del = a2ui::Json::parse(
-                         ("[{\"version\":\"1.0\",\"deleteSurface\":{\"surfaceId\":\"" + card.surface_id + "\"}}]")
-                             .c_str())
-                         .value;
-    a2ui::Status st = b.processor->process_messages(del);
+    a2ui::Status st = b.processor->process_messages(
+        message("deleteSurface", a2ui::Json::object({{"surfaceId", a2ui::Json(card.surface_id)}})));
     if (!st.ok()) printf("BENCH-WARN delete %s: %s\n", card.surface_id.c_str(), st.error().message.c_str());
   }
   return ok;
@@ -327,6 +343,7 @@ extern "C" void app_main(void) {
     printf("BENCH-ERROR panel init failed\n");
     return;
   }
+  g_real_panel = bench_panel_is_real();
   lvgl_port_lock(0);
   lv_display_add_event_cb(g_disp, on_render, LV_EVENT_RENDER_START, nullptr);
   lv_display_add_event_cb(g_disp, on_render, LV_EVENT_RENDER_READY, nullptr);

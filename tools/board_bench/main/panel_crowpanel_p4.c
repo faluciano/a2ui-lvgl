@@ -128,3 +128,5 @@ lv_display_t *bench_panel_init(void)
     if (backlight_on() != ESP_OK) ESP_LOGW(TAG, "backlight");
     return disp;
 }
+
+bool bench_panel_is_real(void) { return true; }

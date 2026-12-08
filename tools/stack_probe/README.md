@@ -61,8 +61,19 @@ idf.py -DIDF_TARGET=esp32p4 \
 
 To measure other stress messages, generate a pair with `gen_stress.py` (the
 surface ids must stay `stress25` and `stress50`) and pass their directory
-with `-DPROBE_STRESS_DIR=<dir>`. For example, `gen_stress.py <dir>/stress50.json
-50 46 20 stress50` nests the check 21 calls deep.
+with `-DPROBE_STRESS_DIR=<dir>`. The function call figures in
+docs/porting.md came from two pairs:
+
+```sh
+# One-level cards whose check nests 5 calls (s25) and 21 calls (s50):
+./gen_stress.py <dir>/stress25.json 1 0 4 stress25
+./gen_stress.py <dir>/stress50.json 1 0 20 stress50
+# The deep cards with a 21-call check:
+./gen_stress.py <deep>/stress25.json 25 46 20 stress25
+./gen_stress.py <deep>/stress50.json 50 46 20 stress50
+
+idf.py -DPROBE_STRESS_DIR=<dir> build    # add the board's SDKCONFIG_DEFAULTS as above
+```
 
 ## Output
 

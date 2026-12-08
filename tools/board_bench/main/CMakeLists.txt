@@ -19,7 +19,17 @@ endforeach()
 file(WRITE "${table}.tmp" "#include \"examples.h\"\n${decls}const Example kExamples[] = {\n${rows}};\nconst size_t kExampleCount = sizeof(kExamples) / sizeof(kExamples[0]);\n")
 file(COPY_FILE "${table}.tmp" "${table}" ONLY_IF_DIFFERENT)
 
-idf_component_register(SRCS "main.cpp" "panel_crowpanel_p4.c" "${table}"
+# One panel driver behind panel.h: the CrowPanel's, or the headless one.
+# The requirements are listed for both: ESP-IDF resolves them before Kconfig
+# values exist, and they are all ESP-IDF's own components. The EK79007 driver
+# is fetched only for the CrowPanel (idf_component.yml).
+if(CONFIG_BENCH_DISPLAY_CROWPANEL_P4)
+  set(panel_srcs "panel_crowpanel_p4.c")
+else()
+  set(panel_srcs "panel_headless.c")
+endif()
+
+idf_component_register(SRCS "main.cpp" ${panel_srcs} "${table}"
                        INCLUDE_DIRS "."
-                       PRIV_REQUIRES a2ui_core a2ui_lvgl esp_timer esp_lcd esp_driver_ledc esp_hw_support mbedtls
+                       PRIV_REQUIRES a2ui_core a2ui_lvgl esp_timer mbedtls esp_lcd esp_driver_ledc esp_hw_support
                        EMBED_TXTFILES ${example_files})

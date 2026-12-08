@@ -1,7 +1,42 @@
 menu "A2UI board bench"
+
+    choice BENCH_DISPLAY
+        prompt "Display"
+        default BENCH_DISPLAY_HEADLESS
+        help
+            Where LVGL draws. "Headless" renders into a RAM buffer and drops
+            the pixels, so the bench builds and runs on any board; it prints
+            the per-card times, heap and stack, but no frame times, which
+            only mean something on a real panel. A board's
+            sdkconfig.board.* file selects its panel.
+
+        config BENCH_DISPLAY_HEADLESS
+            bool "Headless (dummy flush, no panel)"
+        config BENCH_DISPLAY_CROWPANEL_P4
+            bool "CrowPanel Advanced 7\" (ESP32-P4 MIPI-DSI)"
+            depends on IDF_TARGET_ESP32P4
+    endchoice
+
+    if BENCH_DISPLAY_HEADLESS
+        config BENCH_HRES
+            int "Horizontal resolution"
+            default 1024
+        config BENCH_VRES
+            int "Vertical resolution"
+            default 600
+    endif
+
     config BENCH_SCREENSHOTS
         bool "Print a screenshot of every screen"
         default y
         help
             Each screenshot takes 10 to 30 seconds at 115200 baud.
+
+    # Always defined (unlike the choice above), so main/idf_component.yml can
+    # use it to decide whether to fetch the EK79007 driver.
+    config BENCH_NEEDS_EK79007_DRIVER
+        int
+        default 1 if BENCH_DISPLAY_CROWPANEL_P4
+        default 0
+
 endmenu

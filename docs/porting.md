@@ -248,7 +248,7 @@ fixed, and are already included in the figures above.
 ### Time and memory per card on the ESP32-P4
 
 [`tools/board_bench`](../tools/board_bench/README.md) draws all 43 upstream
-basic catalog examples on the board's 1024x600 display, three side by side
+basic catalog examples on the board's EK79007 1024x600 display, three side by side
 (313 px wide each), with the example's settings
 (`CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096`, catalog parsed into RAM). LVGL
 renders in software (RGB565, direct mode, two full-frame buffers in PSRAM,

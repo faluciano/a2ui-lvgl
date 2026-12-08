@@ -10,12 +10,28 @@ For each card it prints the parse, process and build times, the widgets
 created and the heap kept. For each screen it prints the first frame, the
 full-screen redraw time, and with `countdown-timer` on screen, the time for
 one `updateDataModel` change to reach the panel. At the end it prints the
-peak stack of the task that did all of it, and whether any heap leaked
-(the last two screens repeat the first two in the dark theme).
+peak stack of the task that did all of it, and the free heap; the last two
+screens repeat the first two in the dark theme, so their free heap shows
+whether anything leaked.
 
-The panel driver is in `main/panel_crowpanel_p4.c`, for the Elecrow
-CrowPanel Advanced 7" (ESP32-P4, EK79007, 1024x600 MIPI-DSI). For another
-board, replace that file with one that returns an LVGL display.
+## Displays
+
+"A2UI board bench" → "Display" in menuconfig chooses where LVGL draws:
+
+- **Headless** (the default) renders into a RAM buffer and drops the pixels,
+  so the bench builds and runs on any target, 1024x600 unless you change it.
+  It prints the per-card times, heap, stack and screenshots, but no frame
+  times: without a panel they would only measure drawing into RAM. CI builds
+  it this way for the ESP32-P4 and ESP32-S3.
+- **CrowPanel Advanced 7"** (`main/panel_crowpanel_p4.c`): the Elecrow board
+  (ESP32-P4, EK79007, 1024x600 MIPI-DSI) that produced the published figures.
+  `sdkconfig.board.crowpanel_p4` selects it, with the board's chip revision,
+  PSRAM and clock settings; the EK79007 driver is fetched only then.
+
+Another panel is one more file behind `main/panel.h`: implement
+`bench_panel_init()`, which starts the LVGL port and returns the display, and
+`bench_panel_is_real()`, then add a choice for it in `main/Kconfig.projbuild`
+and `main/CMakeLists.txt`.
 
 ## Run it
 
@@ -28,6 +44,8 @@ idf.py -DIDF_TARGET=esp32p4 \
 idf.py -p PORT flash monitor | tee bench.log
 ./shots.py bench.log shots/       # PNG screenshots and the BENCH- lines
 ```
+
+For headless, leave out `-DSDKCONFIG_DEFAULTS` (any target).
 
 It prints `BENCH-DONE` when finished. Screenshots go over the console as
 run-length encoded RGB565 in base64, about 10 to 30 seconds each at 115200

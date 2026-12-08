@@ -212,7 +212,8 @@ new platform needs.
 
 ### Memory
 
-Measured on an ESP32-P4 board (Elecrow CrowPanel Advanced 7"), and in
+Measured on an Elecrow CrowPanel Advanced 7" (ESP32-P4 rev v1.3 at 360 MHz,
+hex-mode PSRAM at 200 MHz, EK79007 1024x600 panel at 56 Hz), and in
 Espressif's QEMU emulation of the ESP32-S3 and ESP32-C3, which agree to
 within 1 KB. Other boards have not been measured.
 
@@ -223,10 +224,12 @@ within 1 KB. Other boards have not been measured.
 | A typical card, with its LVGL widgets | about 80 KB | 9 KB |
 | A message at the default depth limits | | 36 KB |
 
-On the ESP32-P4 at 360 MHz, a typical card takes 20 to 40 ms to process and
-30 to 60 ms to build, and a change to its data model reaches the 1024x600
-panel in about 20 ms. Full-screen redraws of three cards run at 14 to 28 fps
-with LVGL's software renderer.
+On that board, a typical card takes 20 to 40 ms to process and 30 to 60 ms
+to build, and a change to its data model reaches the panel in about 20 ms.
+Full-screen redraws of three cards run at 14 to 28 fps with LVGL's software
+renderer. [`tools/board_bench`](tools/board_bench/README.md) measures this;
+supporting another panel takes one file behind its `panel.h`, and it also
+runs headless on any board for the per-card figures.
 
 `a2ui::basic_catalog::load()` loads the catalog either way. The **compact
 catalog** keeps the catalog's JSON schemas in flash as constant tables (44 KB)
