@@ -19,7 +19,7 @@ dark theme. These are host renders (`make renders`), not photos of a device.*
 
 ## Status
 
-**Pre-release (0.1.0).** It runs on an ESP32-P4 board. Everything is also
+**Pre-release (0.2.0).** It runs on an ESP32-P4 board. Everything is also
 tested on a Linux host against the upstream A2UI test suites, and the device
 build is compile-checked for four chips. Other chips and displays have not
 been tried yet; please
@@ -122,7 +122,7 @@ To use the libraries in your own project, add them from the
 [ESP Component Registry](https://components.espressif.com/components/faluciano/a2ui_lvgl):
 
 ```sh
-idf.py add-dependency "faluciano/a2ui_lvgl^0.1.0"
+idf.py add-dependency "faluciano/a2ui_lvgl^0.2.0"
 ```
 
 That also brings in `a2ui_core` and LVGL. To track this repository instead,

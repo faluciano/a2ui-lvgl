@@ -3,7 +3,7 @@
 This project follows [Semantic Versioning](https://semver.org). Until 1.0.0,
 minor versions may change the API.
 
-## Unreleased
+## 0.2.0
 
 Tracks upstream A2UI at 642b3e0b (0.1.0 tracked 58379ad4).
 
