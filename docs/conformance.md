@@ -15,10 +15,10 @@ give the results below.
 
 | Result | Cases | Meaning |
 |---|---|---|
-| Pass | 672 | |
+| Pass | 726 | |
 | Fail | 0 | |
 | Known failure | 1 | Listed with its reason in `test/known_failures.txt` |
-| Unsupported | 197 | Not run; see below |
+| Unsupported | 203 | Not run; see below |
 
 The **known failure** is
 `test_agent_routing_cancelled_call_is_sent_again_when_its_value_is_rewritten`.
@@ -30,7 +30,7 @@ The **unsupported** cases are:
 
 | Cases | Reason |
 |---|---|
-| 166 | They target protocol v0.8 or v0.9. This renderer implements v1.0 only. |
+| 172 | They target protocol v0.8 or v0.9. This renderer implements v1.0 only. |
 | 29 | They need a UI. They run in the adapter suites below instead. |
 | 2 | v0.8 messages without a version header. |
 
@@ -46,7 +46,7 @@ headless LVGL display, with both kinds of catalog: 36 of 36 pass each time.
 
 ## Unit tests
 
-`make unit` runs 110 tests of the core. `make lvgl-smoke` runs 165 checks of
+`make unit` runs 111 tests of the core. `make lvgl-smoke` runs 165 checks of
 the adapter. Formatting output is compared with golden values generated from
 Node's `Intl` (`tools/gen_intl_golden.mjs`).
 

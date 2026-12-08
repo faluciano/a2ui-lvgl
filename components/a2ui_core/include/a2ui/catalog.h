@@ -75,6 +75,15 @@ struct FunctionApi {  // [core]
   SchemaNode packed_args_schema;
   AllowedCallers allowed_callers = AllowedCallers::RendererOnly;
   bool requires_user_activation = false;
+  /**
+   * The local implementation reads a numeric string in the `value`
+   * argument (a TextField bound to the same path writes one), so when the
+   * renderer runs the call itself `value` also accepts any string. Set for
+   * the basic catalog's numeric, formatNumber, formatCurrency and pluralize
+   * by basic_catalog::bind_functions() (upstream #4577). Calls routed to the
+   * agent and callRendererFunction keep the declared schema.
+   */
+  bool numeric_string_value = false;
   /** Undefined in a compact catalog (read it from schema_node()). */
   Json description;
 
@@ -295,8 +304,11 @@ class Catalog {
   const std::vector<ComponentApi>& components() const { return components_; }
   const std::vector<FunctionDecl>& functions() const { return functions_; }
 
-  /** Binds (or replaces) the implementation of a declared function. [core] */
-  Status bind_function(std::string_view name, FunctionFn impl);
+  /**
+   * Binds (or replaces) the implementation of a declared function and sets
+   * its FunctionApi::numeric_string_value. [core]
+   */
+  Status bind_function(std::string_view name, FunctionFn impl, bool numeric_string_value = false);
   /** Adds a function declaration with an implementation (e.g. a test helper). */
   void add_function(FunctionDecl decl);
   void add_component(ComponentApi api);

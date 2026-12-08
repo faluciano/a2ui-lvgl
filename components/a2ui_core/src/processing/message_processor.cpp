@@ -246,6 +246,7 @@ Status MessageProcessor::process_messages(const Json& payload, const ExecutionCo
   std::vector<InternalOperation> ops;
   AdapterOptions adapter_options;
   adapter_options.allow_unknown_elements = config && config->allow_unknown_elements;
+  if (config) adapter_options.max_call_depth = config->max_call_depth;
   Status s = adapter.value()->extract_operations(payload, adapter_options, &ops);
   if (!s.ok()) return report(s.take_error(), payload, nullptr);
   for (const auto& op : ops) {

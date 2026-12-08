@@ -27,9 +27,21 @@ Error user_activation_required(const std::string& name) {
                     "EXPRESSION_ERROR");
 }
 Error invalid_arguments(const std::string& name) {
-  return make_error(ErrorKind::Validation,
+  return make_error(ErrorKind::Expression,
                     "Validation failed for function '" + name + "': the arguments do not match its schema.",
                     "EXPRESSION_ERROR");
+}
+Error agent_boundary_renderer_only(const std::string& name) {
+  return make_error(ErrorKind::Rpc,
+                    "Function '" + name + "' cannot be called by agent (allowedCallers is rendererOnly).",
+                    "INVALID_FUNCTION_CALL");
+}
+Error agent_boundary_user_activation(const std::string& name) {
+  return make_error(ErrorKind::Rpc, "Function '" + name + "' requires user activation context to execute.",
+                    "INVALID_FUNCTION_CALL");
+}
+bool is_agent_boundary(const Error& error) {
+  return error.kind == ErrorKind::Rpc && error.code == "INVALID_FUNCTION_CALL";
 }
 }  // namespace function_errors
 
@@ -151,6 +163,7 @@ DataContext DataContext::nested(const std::string& relative_path, std::optional<
   DataContext c(*model_, host_, path::resolve(relative_path, path_), index ? index : index_,
                 user_activated_);
   c.deps_ = deps_;
+  c.agent_caller_ = agent_caller_;
   return c;
 }
 
@@ -173,6 +186,7 @@ Json DataContext::resolve_value(const Json& value, bool user_activated) {
   DataContext scoped(*model_, host_, path_, index_, user_activated);
   scoped.active_catalog_id_ = active_catalog_id_;
   scoped.deps_ = deps_;
+  scoped.agent_caller_ = agent_caller_;
   Json r = scoped.resolve_value(value);
   failed_ = failed_ || scoped.failed_;
   deferred_ = deferred_ || scoped.deferred_;
@@ -271,7 +285,19 @@ Json DataContext::evaluate_call(const std::string& name, const Json& call) {
   const Catalog* cat = catalog.value();
   const FunctionDecl* decl = cat->find_function(name);
 
-  if (decl && decl->api.allowed_callers == AllowedCallers::AgentOnly) {
+  // A call evaluated for the agent is held to the agent's boundary
+  // (upstream #4336): rendererOnly and unactivated calls fail, agentOnly runs.
+  if (agent_caller_ && decl) {
+    if (decl->api.allowed_callers == AllowedCallers::RendererOnly) {
+      fail(function_errors::agent_boundary_renderer_only(name), name);
+      return nullptr;
+    }
+    if (decl->api.requires_user_activation && !user_activated_) {
+      fail(function_errors::agent_boundary_user_activation(name), name);
+      return nullptr;
+    }
+  }
+  if (!agent_caller_ && decl && decl->api.allowed_callers == AllowedCallers::AgentOnly) {
     fail(function_errors::caller_disallowed(name), name);
     return nullptr;
   }
@@ -280,7 +306,7 @@ Json DataContext::evaluate_call(const std::string& name, const Json& call) {
     fail(function_errors::not_found(name), name);
     return nullptr;
   }
-  if (decl->api.allowed_callers == AllowedCallers::AgentOnly) {
+  if (!agent_caller_ && decl->api.allowed_callers == AllowedCallers::AgentOnly) {
     fail(function_errors::caller_disallowed(name), name);
     return nullptr;
   }

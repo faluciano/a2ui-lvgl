@@ -5,7 +5,42 @@ minor versions may change the API.
 
 ## Unreleased
 
-Tracks upstream A2UI at c26be2dd (was 58379ad4).
+Tracks upstream A2UI at 642b3e0b (0.1.0 tracked 58379ad4).
+
+- A `callRendererFunction` holds every call it evaluates to the agent's
+  caller boundary, not just the call it names (upstream #4336). A `@call`
+  nested in `callFunction.args` that is `rendererOnly`, or needs user
+  activation when there is none, fails the request with
+  `INVALID_FUNCTION_CALL` before any argument runs; a `${...}` template
+  call is checked when it is evaluated, also while the function runs, and
+  that error wins over an earlier one in the same template. `agentOnly`
+  functions may now run inside the request. Arguments nested more than
+  1000 levels fail with `EXECUTION_ERROR`. New
+  `DataContext::set_agent_caller()` and
+  `function_errors::agent_boundary_*()`.
+- `numeric`, `formatNumber`, `formatCurrency` and `pluralize` read a
+  numeric string in `value` (upstream #4577): a `TextField` bound to the
+  same path writes what the user typed as a string. Only a plain decimal
+  after trimming counts; empty, `Infinity`, `NaN`, hex and `1_000` are not
+  numbers, so `numeric` is invalid, the formatters return `""` and
+  `pluralize` takes `other` (also for `null`, which took `zero` before).
+  Calls the renderer runs itself accept a string `value` for these four
+  functions; calls routed to the agent keep the declared schema. New
+  `FunctionApi::numeric_string_value`, set by
+  `basic_catalog::bind_functions()`, and a third parameter of
+  `Catalog::bind_function()`.
+- A local call whose arguments do not match its schema fails with an
+  `ErrorKind::Expression` error, as in the Python core (was
+  `ErrorKind::Validation`; the code is still `EXPRESSION_ERROR`).
+- Function and argument names in `${...}` expressions must be UAX 31
+  identifiers (upstream #4448): `${a-b()}`, `${a.b()}`, `${f(1x: 2)}` and
+  `${f(: 2)}` are parse errors. `@` system functions are unchanged.
+- Function calls may nest as deeply as the message nesting limit (50)
+  allows, about 21 calls in one check (upstream #4296). The fixed limit of
+  5 is gone, with `kMaxFunctionCallDepth`. Evaluating deeper calls costs
+  stack, so the new `ValidationConfig::max_call_depth` restores a limit;
+  docs/porting.md suggests 5 for devices that take messages from agents
+  they do not control.
 
 - `make simulator-smoke` (`tools/simulator/smoke.sh`) runs the simulator
   headless on coffee-order, clicks "Add to cart" and checks for the action,

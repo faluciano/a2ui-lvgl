@@ -784,6 +784,11 @@ class Validator {
     path += '/';
     path += escape_pointer_token(key);
     const size_t before = issues.size();
+    if (std::string_view(keyword) == "properties" && scope_ == NullScope::Root && value.is_string() &&
+        opt_.string_property && key == opt_.string_property) {
+      path.resize(mark);
+      return true;
+    }
     if (std::string_view(keyword) == "properties" && scope_ != NullScope::None) next_ = NullScope::Value;
     const bool ok = eval(doc, sub, value, nullptr, report, depth + 1);
     if (!ok && report && issues.size() == before) {

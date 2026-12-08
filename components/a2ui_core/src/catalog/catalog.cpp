@@ -27,10 +27,11 @@ const FunctionDecl* Catalog::find_function(std::string_view name) const {
   return nullptr;
 }
 
-Status Catalog::bind_function(std::string_view name, FunctionFn impl) {
+Status Catalog::bind_function(std::string_view name, FunctionFn impl, bool numeric_string_value) {
   for (auto& f : functions_) {
     if (f.api.name == name) {
       f.impl = std::move(impl);
+      f.api.numeric_string_value = numeric_string_value;
       return ok_status();
     }
   }

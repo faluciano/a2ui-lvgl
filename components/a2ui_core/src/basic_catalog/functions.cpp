@@ -23,6 +23,52 @@ namespace {
 
 Json validation_result(bool valid) { return Json::object({{"valid", valid}}); }
 
+bool is_ascii_digit(char c) { return c >= '0' && c <= '9'; }
+
+/**
+ * The number `value` holds, as the reference SDKs read the `value` of
+ * numeric, formatNumber, formatCurrency and pluralize (upstream #4577): a
+ * number, or a string that is a plain decimal after trimming whitespace
+ * ([+-]digits[.digits][e[+-]digits]). Empty strings, "Infinity", "NaN",
+ * hex and digit separators are not numbers. False when there is no finite
+ * number. A bound TextField writes its text as a string, so these strings
+ * reach the functions from the data model.
+ */
+bool finite_number(const Json& value, double* out) {
+  double n;
+  if (value.is_number()) {
+    n = value.as_number();
+  } else if (value.is_string()) {
+    const std::string& s = value.as_string();
+    size_t b = 0, e = s.size();
+    while (b < e && std::isspace(static_cast<unsigned char>(s[b]))) ++b;
+    while (e > b && std::isspace(static_cast<unsigned char>(s[e - 1]))) --e;
+    size_t i = b;
+    if (i < e && (s[i] == '+' || s[i] == '-')) ++i;
+    size_t int_digits = 0, frac_digits = 0;
+    while (i < e && is_ascii_digit(s[i])) ++i, ++int_digits;
+    if (i < e && s[i] == '.') {
+      ++i;
+      while (i < e && is_ascii_digit(s[i])) ++i, ++frac_digits;
+    }
+    if (int_digits + frac_digits == 0) return false;
+    if (i < e && (s[i] == 'e' || s[i] == 'E')) {
+      ++i;
+      if (i < e && (s[i] == '+' || s[i] == '-')) ++i;
+      size_t exp_digits = 0;
+      while (i < e && is_ascii_digit(s[i])) ++i, ++exp_digits;
+      if (exp_digits == 0) return false;
+    }
+    if (i != e) return false;
+    n = std::strtod(s.substr(b, e - b).c_str(), nullptr);
+  } else {
+    return false;
+  }
+  if (!std::isfinite(n)) return false;
+  *out = n;
+  return true;
+}
+
 Error expression_error(const std::string& msg) { return make_error(ErrorKind::Expression, msg); }
 
 Result<Json> fn_required(const Json& args, FunctionContext&) {
@@ -56,19 +102,8 @@ Result<Json> fn_length(const Json& args, FunctionContext&) {
 }
 
 Result<Json> fn_numeric(const Json& args, FunctionContext&) {
-  const Json& v = args["value"];
   double n;
-  if (v.is_number()) {
-    n = v.as_number();
-  } else if (v.is_string()) {
-    const std::string& s = v.as_string();
-    char* end = nullptr;
-    n = std::strtod(s.c_str(), &end);
-    if (s.empty() || end != s.c_str() + s.size()) return validation_result(false);
-  } else {
-    return validation_result(false);
-  }
-  if (std::isnan(n)) return validation_result(false);
+  if (!finite_number(args["value"], &n)) return validation_result(false);
   bool ok = true;
   if (args["min"].is_number() && n < args["min"].as_number()) ok = false;
   if (args["max"].is_number() && n > args["max"].as_number()) ok = false;
@@ -141,14 +176,15 @@ locale::NumberOptions number_options(const Json& args) {
 Json text_or_empty(const Result<std::string>& r) { return Json(r.ok() ? r.value() : std::string()); }
 
 Result<Json> fn_format_number(const Json& args, FunctionContext&) {
-  if (args["value"].is_nullish()) return Json("");
-  return text_or_empty(locale::format_number(coerce_number(args["value"]), number_options(args),
-                                             args["locale"].as_string()));
+  double n;
+  if (!finite_number(args["value"], &n)) return Json("");
+  return text_or_empty(locale::format_number(n, number_options(args), args["locale"].as_string()));
 }
 
 Result<Json> fn_format_currency(const Json& args, FunctionContext&) {
-  if (args["value"].is_nullish()) return Json("");
-  return text_or_empty(locale::format_currency(coerce_number(args["value"]),
+  double n;
+  if (!finite_number(args["value"], &n)) return Json("");
+  return text_or_empty(locale::format_currency(n,
                                                args["currency"].as_string(), number_options(args),
                                                args["locale"].as_string()));
 }
@@ -173,8 +209,10 @@ Result<Json> fn_pluralize(const Json& args, FunctionContext&) {
   for (const auto& f : kForms) {
     if (!args[f.key].is_nullish()) present |= f.bit;
   }
-  const char* key = locale::pluralize_key(coerce_number(args["value"]), present,
-                                          args["locale"].as_string());
+  // A value that is no finite number (empty, unparseable, null) takes "other".
+  double n;
+  if (!finite_number(args["value"], &n)) return Json(coerce_string(args["other"]));
+  const char* key = locale::pluralize_key(n, present, args["locale"].as_string());
   return Json(coerce_string(args[key]));
 }
 
@@ -243,7 +281,11 @@ FunctionFn function_impl(const std::string& name) {
 
 void bind_functions(Catalog& catalog) {
   for (const auto& entry : table()) {
-    if (catalog.find_function(entry.first)) (void)catalog.bind_function(entry.first, entry.second);
+    if (!catalog.find_function(entry.first)) continue;
+    const std::string& name = entry.first;
+    const bool numeric_string_value =
+        name == "numeric" || name == "formatNumber" || name == "formatCurrency" || name == "pluralize";
+    (void)catalog.bind_function(name, entry.second, numeric_string_value);
   }
 }
 

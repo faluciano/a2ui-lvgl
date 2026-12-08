@@ -275,6 +275,11 @@ class Parser {
   }
 
   Result<Json> parse_function_call(std::string_view name, Scanner& scanner, int depth) {
+    // Upstream #4448: names other than `@` system functions are UAX 31
+    // identifiers, so `a-b(...)`, `a.b(...)` and `a/b(...)` do not parse.
+    if (!name.empty() && name[0] != '@' && !is_uax31_identifier(name)) {
+      return parse_error("Invalid function name '" + std::string(name) + "'");
+    }
     scanner.match('(');
     scanner.skip_whitespace();
     Json args = Json::object();
@@ -284,6 +289,9 @@ class Parser {
       if (!scanner.match(':')) {
         return parse_error("Expected ':' after argument name '" + std::string(arg_name) +
                            "' in function '" + std::string(name) + "'");
+      }
+      if (arg_name.empty()) {
+        return parse_error("Expected argument name before ':' in function '" + std::string(name) + "'");
       }
       scanner.skip_whitespace();
       auto value = parse_expression_internal(scanner, depth + 1);
@@ -325,8 +333,13 @@ class Parser {
     return scanner.slice(start);
   }
 
+  // An argument name starts with XID_Start or '_' (UAX 31); a name that
+  // starts otherwise scans as empty and fails at the ':' check.
   static std::string_view scan_identifier(Scanner& scanner) {
     const size_t start = scanner.pos();
+    const uint32_t first = scanner.peek();
+    if (first == kEnd || (first != '_' && !is_xid_start(first))) return scanner.slice(start);
+    scanner.advance();
     while (is_identifier_char(scanner.peek())) scanner.advance();
     return scanner.slice(start);
   }

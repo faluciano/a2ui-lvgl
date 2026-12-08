@@ -148,6 +148,29 @@ TEST(rejected_batch_leaves_surface_unchanged_and_emits_error_envelope) {
   EXPECT_EQ(unknown.error().code, std::string("INTEGRITY_ERROR"));
 }
 
+TEST(max_call_depth_bounds_nested_calls_only_when_set) {
+  // A Text whose value nests `calls` "not" calls around a literal.
+  auto message = [](int calls) {
+    std::string value = "true";
+    for (int i = 0; i < calls; ++i) value = R"({"@call":"not","args":{"value":)" + value + "}}";
+    return create_surface((R"(,"components":[{"id":"root","component":"Text","text":{"@call":"formatString","args":{"value":{"@call":"not","args":{"value":)" +
+                           value + "}}}}}]").c_str());
+  };
+  MessageProcessor unbounded({basic()});
+  EXPECT_TRUE(unbounded.process_messages(parse(message(10).c_str())).ok());
+
+  a2ui::MessageProcessorOptions o;
+  a2ui::ValidationConfig config = a2ui::ValidationConfig::strict();
+  config.max_call_depth = 5;
+  o.validation_config = config;
+  MessageProcessor bounded({basic()}, o);
+  EXPECT_TRUE(bounded.process_messages(parse(message(3).c_str())).ok());
+  auto st = bounded.process_messages(parse(message(4).c_str()));
+  EXPECT_TRUE(!st.ok());
+  EXPECT_TRUE(st.error().is(a2ui::ErrorKind::Recursion));
+  EXPECT_EQ(st.error().message, std::string("Recursion limit exceeded: functionCall depth > 5"));
+}
+
 TEST(relaxed_config_checks_batches_incrementally_and_still_finds_cycles) {
   a2ui::MessageProcessorOptions o;
   o.validation_config = a2ui::ValidationConfig::relaxed();
