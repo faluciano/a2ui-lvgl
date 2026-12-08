@@ -208,9 +208,9 @@ int main(int argc, char** argv) {
 
   // 5. One more action in the new session.
   REQUIRE(h.find("purchase_btn")->simulate_gesture());
-  REQUIRE(h.pump_until([&] { return h.item_rows() == 0; }));
+  // The agent sends each key in its own frame, so wait for the last one too.
+  REQUIRE(h.pump_until([&] { return h.item_rows() == 0 && h.text_of("total_value") == "$0.00"; }));
   CHECK(h.data("/storeName").as_string() == "Ordered 3 items. Thank you!");
-  CHECK(h.text_of("total_value") == "$0.00");
   std::printf("ok: purchase answered (\"%s\")\n", h.data("/storeName").as_string().c_str());
 
   CHECK(h.errors == 0);
