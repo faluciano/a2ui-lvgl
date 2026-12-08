@@ -3,6 +3,21 @@
 This project follows [Semantic Versioning](https://semver.org). Until 1.0.0,
 minor versions may change the API.
 
+## Unreleased
+
+- Memory, stack and timing figures measured on an ESP32-P4 board (Elecrow
+  CrowPanel Advanced 7") in docs/porting.md and the README, with board
+  screenshots. The stack figures replace the host estimate for nested
+  function calls: each call beyond 5 costs about 820 bytes on the ESP32-P4,
+  and a check is evaluated outside the tree recursion, so the 40 KB task
+  stack covers every default limit, 21-call checks included.
+- `tools/board_bench`: draws all 43 upstream examples on a board's display
+  and prints per-card times, heap, frame times, peak stack and screenshots.
+  CI builds it for the ESP32-P4.
+- `tools/stack_probe` takes other stress messages with
+  `-DPROBE_STRESS_DIR=<dir>`, and both tools have the CrowPanel's settings
+  (`sdkconfig.board.crowpanel_p4`).
+
 ## 0.2.0
 
 Tracks upstream A2UI at 642b3e0b (0.1.0 tracked 58379ad4).

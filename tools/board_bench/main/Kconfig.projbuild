@@ -1,0 +1,7 @@
+menu "A2UI board bench"
+    config BENCH_SCREENSHOTS
+        bool "Print a screenshot of every screen"
+        default y
+        help
+            Each screenshot takes 10 to 30 seconds at 115200 baud.
+endmenu
