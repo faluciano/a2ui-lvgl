@@ -21,9 +21,10 @@ namespace a2ui {
 namespace {
 
 /** Validator options for a function's arguments under `check`. */
-SchemaValidateOptions args_options(ArgsCheck check) {
+SchemaValidateOptions args_options(const FunctionApi& api, ArgsCheck check) {
   SchemaValidateOptions options;
   options.accept_null_properties = check == ArgsCheck::AcceptNull;
+  if (options.accept_null_properties && api.numeric_string_value) options.string_property = "value";
   return options;
 }
 
@@ -284,7 +285,7 @@ Status SurfaceModel::validate_function_args(const FunctionApi& api, const Json& 
     if (!decl || &decl->api != &api) continue;
     if (!cat.is_v1()) return ok_status();
     SchemaRegistry reg = cat.schema_registry();
-    return validate_schema(reg, "catalog.json", schema, args, nullptr, args_options(check));
+    return validate_schema(reg, "catalog.json", schema, args, nullptr, args_options(api, check));
   }
   return ok_status();
 }

@@ -219,7 +219,7 @@ FunctionDecl mock_function(const std::string& name, const Json& meta) {
   }
   d.api.allowed_callers = parse_callers(meta["allowedCallers"], AllowedCallers::RendererOrAgent);
   d.api.requires_user_activation = meta["requiresUserActivation"].as_bool(false);
-  d.impl = [name](const Json& args, FunctionContext&) -> Result<Json> {
+  d.impl = [name](const Json& args, FunctionContext& ctx) -> Result<Json> {
     if (name == "playMedia") return Json::object({{"playing", Json(true)}, {"timestamp", Json(0)}});
     if (name == "openExternalUrl") return Json::object({{"opened", Json(true)}});
     if (name == "syncState") return Json(nullptr);
@@ -228,6 +228,10 @@ FunctionDecl mock_function(const std::string& name, const Json& meta) {
     }
     if (name == "calculateTax") return Json(args["amount"].as_number() * 0.1);
     if (name == "echoArgs") return args;
+    if (name == "renderTemplate") return a2ui::basic_catalog::function_impl("formatString")(args, ctx);
+    if (name == "tagValue") return Json("tagged:" + a2ui::coerce_string(args["value"]));
+    if (name == "secretRendererOnly") return Json("SECRET");
+    if (name == "agentSecret") return Json("AGENT_OK");
     return Json(nullptr);
   };
   return d;
@@ -274,18 +278,33 @@ void rpc_catalog_info(const Json& tc, std::string* id, std::string* version) {
   }
 }
 
+/**
+ * The case's catalogs (Python _build_rpc_catalogs): `id` first, then one
+ * catalog per other functionMetadata catalogId, then "basic" if absent.
+ */
 std::vector<CatalogPtr> rpc_catalogs(const std::string& id, const std::string& version, const Json& fn_meta) {
-  CatalogPtr cat;
-  if (id == "basic") {
-    cat = basic_functions_as("basic", version);
-  } else {
-    cat = a2ui::make_ref<Catalog>();
-    cat->set_id(id);
-    cat->set_protocol_version(a2ui::normalize_protocol_version(version));
+  std::vector<CatalogPtr> out;
+  auto catalog_for = [&](const std::string& cat_id) -> Catalog& {
+    for (auto& c : out) {
+      if (c->id() == cat_id) return *c;
+    }
+    CatalogPtr cat;
+    if (cat_id == "basic") {
+      cat = basic_functions_as("basic", version);
+    } else {
+      cat = a2ui::make_ref<Catalog>();
+      cat->set_id(cat_id);
+      cat->set_protocol_version(a2ui::normalize_protocol_version(version));
+    }
+    out.push_back(cat);
+    return *out.back();
+  };
+  catalog_for(id);
+  for (const auto& m : fn_meta.as_object()) {
+    const std::string cat_id = m.second["catalogId"].is_string() ? str(m.second["catalogId"]) : id;
+    catalog_for(cat_id).add_function(mock_function(m.first, m.second));
   }
-  for (const auto& m : fn_meta.as_object()) cat->add_function(mock_function(m.first, m.second));
-  std::vector<CatalogPtr> out{cat};
-  if (id != "basic") out.push_back(basic_functions_as("basic", version));
+  catalog_for("basic");
   return out;
 }
 

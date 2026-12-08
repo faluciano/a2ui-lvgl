@@ -197,28 +197,38 @@ into RAM:
 | A 50-level tree, the default limit: process / build and draw | 23.6 KB / 35.7 KB |
 | Typing into a field of the 50-level card (binding, checks, re-resolution) | 35.2 KB |
 
-The tree rows also nest the data model 46 levels and function calls 5 levels,
-the deepest a message may go. Building the widget tree costs about 600 bytes
-per level of component nesting, so tree depth sets the requirement. On the
-ESP32-C3 (RISC-V) with the compact catalog, loading the catalog took 6.6 KB
-and the typical card 8.5 KB.
+The tree rows also nest the data model 46 levels and function calls 5 levels.
+Building the widget tree costs about 600 bytes per level of component
+nesting, so tree depth sets the requirement. On the ESP32-C3 (RISC-V) with
+the compact catalog, loading the catalog took 6.6 KB and the typical card
+8.5 KB.
+
+Function calls may nest deeper than 5 levels since 0.2.0, which follows
+upstream A2UI #4296: only the message nesting limit bounds them, which allows
+about 21 calls in one check. These figures predate that and were measured
+with 5. Evaluating each further call costs about 1.1 KB of stack on an x86-64
+host; on the device it has not been measured, and is expected to be smaller.
+A check nested to 21 calls on the leaf of a 50-level card can therefore need
+roughly 10 to 18 KB more than the table shows.
 
 Run everything that touches A2UI on one task: processing messages, building
 the `Surface`, and `lv_timer_handler()`, whose event handlers write bindings
-and re-resolve nodes. If an agent you do not control can send messages, give
-that task about **40 KB**, or lower the component tree limit in both places
-it is checked:
+and re-resolve nodes. If an agent you do not control can send messages, keep
+function calls to 5 levels, as the figures assume, and give that task about
+**40 KB**. Or lower the component tree limit as well, in both places it is
+checked:
 
 ```cpp
 a2ui::ValidationConfig validation = a2ui::ValidationConfig::strict();
+validation.max_call_depth = 5;              // as measured above
 validation.max_depth = 20;                  // reject deeper messages
 options.validation_config = validation;     // a2ui::MessageProcessorOptions
 
 config.resolver_options.max_depth = 20;     // a2ui_lvgl::SurfaceConfig
 ```
 
-From the two measurements, a limit of 20 needs about 18 KB; 24 KB leaves a
-margin. The limits on JSON nesting (64) and on message nesting (50) are fixed,
+From the two measurements, a tree limit of 20 needs about 18 KB; 24 KB
+leaves a margin. The limits on JSON nesting (64) and on message nesting (50) are fixed,
 and are already included in the figures above.
 
 ## Building outside ESP-IDF

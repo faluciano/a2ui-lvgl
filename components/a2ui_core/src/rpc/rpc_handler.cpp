@@ -26,9 +26,10 @@ Error rpc_error(const char* code, std::string message, std::string function_call
 namespace {
 
 /** Validator options for a function's arguments under `check`. */
-SchemaValidateOptions args_options(ArgsCheck check) {
+SchemaValidateOptions args_options(const FunctionApi& api, ArgsCheck check) {
   SchemaValidateOptions options;
   options.accept_null_properties = check == ArgsCheck::AcceptNull;
+  if (options.accept_null_properties && api.numeric_string_value) options.string_property = "value";
   return options;
 }
 
@@ -71,6 +72,8 @@ class InboundCallHost : public FunctionHost {
       : surface_(surface), matched_(matched), catalogs_(catalogs) {}
 
   const Error* captured() const { return captured_ ? &error_ : nullptr; }
+  /** The kept error is a caller-boundary error (code INVALID_FUNCTION_CALL). */
+  const Error* boundary_error() const { return boundary_ ? &error_ : nullptr; }
 
   Result<const Catalog*> resolve_function_catalog(const std::string* catalog_id,
                                                   const std::string& function_name) override {
@@ -88,8 +91,12 @@ class InboundCallHost : public FunctionHost {
   }
 
   void report_function_error(const Error& error, const std::string& function_name) override {
-    if (!captured_) {
+    // The first error is kept, except that a caller-boundary error replaces
+    // any other (upstream #4336): `${noSuchFn()}${secret()}` reports the boundary.
+    const bool boundary = function_errors::is_agent_boundary(error);
+    if (!captured_ || (boundary && !boundary_)) {
       captured_ = true;
+      boundary_ = boundary;
       error_ = error;
     }
     if (surface_) surface_->report_function_error(error, function_name);
@@ -120,7 +127,7 @@ class InboundCallHost : public FunctionHost {
       if (!d || &d->api != &api) return std::nullopt;
       if (!cat.is_v1()) return ok_status();
       SchemaRegistry reg = cat.schema_registry();
-      return validate_schema(reg, "catalog.json", schema, args, nullptr, args_options(check));
+      return validate_schema(reg, "catalog.json", schema, args, nullptr, args_options(api, check));
     };
     if (auto s = validate_in(*matched_)) return *s;
     for (const auto& c : catalogs_) {
@@ -141,8 +148,58 @@ class InboundCallHost : public FunctionHost {
   const Catalog* matched_;
   const std::vector<CatalogPtr>& catalogs_;
   bool captured_ = false;
+  bool boundary_ = false;
   Error error_;
 };
+
+/** Nesting limit of the static @call check over callFunction.args (as the other SDKs). */
+constexpr int kMaxArgumentNesting = 1000;
+
+/**
+ * Checks the static `@call` objects nested in an agent call's arguments
+ * against the agent's caller boundary before any of them runs (upstream
+ * #4336). Template `${...}` calls are checked when they are evaluated.
+ * Returns the response error code and sets `message`, or nullptr. A call
+ * whose function cannot be found is left to evaluation.
+ */
+const char* check_nested_calls(const Json& args, FunctionHost& host, bool user_activated, std::string* message) {
+  struct Frame {
+    const Json* value;
+    int depth;
+  };
+  std::vector<Frame> stack{{&args, 0}};
+  while (!stack.empty()) {
+    const Frame f = stack.back();
+    stack.pop_back();
+    if (f.depth > kMaxArgumentNesting) {
+      *message = "The function call's arguments are nested too deeply.";
+      return rpc_code::kExecutionError;
+    }
+    const Json& v = *f.value;
+    if (v.is_array()) {
+      for (const auto& e : v.as_array()) stack.push_back({&e, f.depth + 1});
+      continue;
+    }
+    if (!v.is_object() || v.contains("@path")) continue;
+    const Json& name = v["@call"];
+    if (name.is_string() && !name.as_string().empty() && name.as_string()[0] != '@') {
+      const Json& raw_catalog = v["catalogId"];
+      const std::string* catalog_id = raw_catalog.is_string() ? &raw_catalog.as_string() : nullptr;
+      auto cat = host.resolve_function_catalog(catalog_id, name.as_string());
+      const FunctionDecl* decl = cat.ok() ? cat.value()->find_function(name.as_string()) : nullptr;
+      if (decl && decl->api.allowed_callers == AllowedCallers::RendererOnly) {
+        *message = function_errors::agent_boundary_renderer_only(name.as_string()).message;
+        return rpc_code::kInvalidFunctionCall;
+      }
+      if (decl && decl->api.requires_user_activation && !user_activated) {
+        *message = function_errors::agent_boundary_user_activation(name.as_string()).message;
+        return rpc_code::kInvalidFunctionCall;
+      }
+    }
+    for (const auto& m : v.as_object()) stack.push_back({&m.second, f.depth + 1});
+  }
+  return nullptr;
+}
 
 }  // namespace
 
@@ -370,9 +427,16 @@ Json RpcHandler::handle_call_renderer_function(const InternalOperation& op, Surf
   DataModel& model = surface ? surface->data_model() : headless_model;
   DataContext ctx(model, &host, "/", std::nullopt, user_activated);
   ctx.set_active_catalog_id(catalog->id());
+  ctx.set_agent_caller(true);
+
+  std::string nested_message;
+  if (const char* code = check_nested_calls(op.args, host, user_activated, &nested_message)) {
+    return fail(code, nested_message);
+  }
 
   Json args = Json::object();
   for (const auto& m : op.args.as_object()) args.set(m.first, ctx.resolve_value(m.second));
+  if (const Error* e = host.boundary_error()) return fail(rpc_code::kInvalidFunctionCall, e->message);
   if (const Error* e = host.captured()) {
     return fail(rpc_code::kExecutionError, is_blank(e->message) ? kUnresolvedArgumentMessage : e->message);
   }
@@ -382,6 +446,8 @@ Json RpcHandler::handle_call_renderer_function(const InternalOperation& op, Surf
   args = apply_schema_defaults(decl->api.args_schema_node(), args);
 
   auto result = decl->impl(args, ctx);
+  // A call the function evaluated itself (a template part) that crossed the boundary.
+  if (const Error* e = host.boundary_error()) return fail(rpc_code::kInvalidFunctionCall, e->message);
   if (!result.ok()) {
     const std::string& msg = result.error().message;
     return fail(rpc_code::kExecutionError, is_blank(msg) ? kExecutionFailedMessage : msg);

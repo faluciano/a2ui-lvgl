@@ -77,6 +77,8 @@ struct InternalOperation {
 struct AdapterOptions {
   /** Relaxed renderers drop fields the version does not define (createSurface.theme). */
   bool allow_unknown_elements = false;
+  /** ValidationConfig::max_call_depth. */
+  std::optional<int> max_call_depth;
 };
 
 class VersionAdapter {

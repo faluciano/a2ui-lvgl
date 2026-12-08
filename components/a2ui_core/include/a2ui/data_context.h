@@ -129,6 +129,17 @@ class DataContext : public FunctionContext {
   /** Sets the catalog a running function resolved to (RPC execution of an agent-initiated call). */
   void set_active_catalog_id(std::string id) { active_catalog_id_ = std::move(id); }
 
+  /**
+   * Evaluates for the agent (the arguments and execution of a
+   * callRendererFunction): every call evaluated here is checked against the
+   * agent's caller boundary, as the outer call is. A rendererOnly function,
+   * or one that requires user activation when there is none, fails with
+   * function_errors::agent_boundary_*() (code INVALID_FUNCTION_CALL); an
+   * agentOnly function may run. Nested scopes inherit it.
+   */
+  void set_agent_caller(bool agent_caller) { agent_caller_ = agent_caller; }
+  bool agent_caller() const { return agent_caller_; }
+
   DataModel& model() const { return *model_; }
   FunctionHost* host() const { return host_; }
 
@@ -147,6 +158,7 @@ class DataContext : public FunctionContext {
   std::string path_;
   std::optional<long> index_;
   bool user_activated_;
+  bool agent_caller_ = false;
   std::string active_catalog_id_;
   int running_function_depth_ = 0;
   bool failed_ = false;
@@ -160,6 +172,12 @@ Error not_found(const std::string& name);
 Error caller_disallowed(const std::string& name);
 Error user_activation_required(const std::string& name);
 Error invalid_arguments(const std::string& name);
+/** The agent called a rendererOnly function (code INVALID_FUNCTION_CALL). */
+Error agent_boundary_renderer_only(const std::string& name);
+/** The agent called a function that requires user activation, without it (INVALID_FUNCTION_CALL). */
+Error agent_boundary_user_activation(const std::string& name);
+/** The error is one of the agent_boundary_*() errors. */
+bool is_agent_boundary(const Error& error);
 }  // namespace function_errors
 
 /** Coerces ValidationResult values to booleans where an args schema expects DynamicBoolean. */

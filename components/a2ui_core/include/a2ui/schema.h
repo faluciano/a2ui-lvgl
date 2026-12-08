@@ -130,6 +130,12 @@ struct SchemaValidateOptions {
    * decides what null means. Used by validate_schema() only.
    */
   bool accept_null_properties = false;
+  /**
+   * With accept_null_properties: the top-level property of the arguments
+   * object with this name also accepts any string (see
+   * FunctionApi::numeric_string_value). Null for none.
+   */
+  const char* string_property = nullptr;
 };
 
 /**

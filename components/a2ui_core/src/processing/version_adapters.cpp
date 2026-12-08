@@ -50,12 +50,13 @@ bool valid_pointer_syntax(const std::string& p) {
 
 // Nesting limits and binding path syntax over one message. Raw data
 // (dataModel, value, metadata of the action) is not checked for
-// expressions. Iterative: payloads are untrusted and stacks are small.
-Status check_paths_and_recursion(const Json& message) {
+// expressions. `max_calls` is ValidationConfig::max_call_depth (0: none).
+// Iterative: payloads are untrusted and stacks are small.
+Status check_paths_and_recursion(const Json& message, int max_calls) {
   struct Frame {
     const Json* value;
     int depth;
-    int fn_depth;
+    int calls;
     bool expressions;
   };
   std::vector<Frame> stack{{&message, 0, 0, true}};
@@ -66,13 +67,13 @@ Status check_paths_and_recursion(const Json& message) {
       return make_error(ErrorKind::Recursion,
                         "Global recursion limit exceeded: Depth > " + std::to_string(kMaxGlobalDepth));
     }
-    if (f.expressions && f.fn_depth > kMaxFunctionCallDepth) {
+    if (max_calls > 0 && f.calls > max_calls) {
       return make_error(ErrorKind::Recursion,
-                        "Recursion limit exceeded: functionCall depth > " + std::to_string(kMaxFunctionCallDepth));
+                        "Recursion limit exceeded: functionCall depth > " + std::to_string(max_calls));
     }
     const Json& v = *f.value;
     if (v.is_object()) {
-      int next_fn = f.fn_depth;
+      int calls = f.calls;
       if (f.expressions) {
         for (const char* key : {"@path", "path"}) {
           const Json& p = v[key];
@@ -81,14 +82,14 @@ Status check_paths_and_recursion(const Json& message) {
             return envelope_error(msg, std::string("/") + key, "invalid_pointer");
           }
         }
-        if (v.contains("@call") || v.contains("call")) ++next_fn;
+        if (v.contains("@call")) ++calls;
       }
       for (const auto& m : v.as_object()) {
         const bool raw = f.depth == 1 && (m.first == "dataModel" || m.first == "value" || m.first == "metadata");
-        stack.push_back({&m.second, f.depth + 1, next_fn, f.expressions && !raw});
+        stack.push_back({&m.second, f.depth + 1, calls, f.expressions && !raw});
       }
     } else if (v.is_array()) {
-      for (const auto& e : v.as_array()) stack.push_back({&e, f.depth + 1, f.fn_depth, f.expressions});
+      for (const auto& e : v.as_array()) stack.push_back({&e, f.depth + 1, f.calls, f.expressions});
     }
   }
   return ok_status();
@@ -202,7 +203,7 @@ class V10Adapter final : public VersionAdapter {
       return envelope_error("Invalid 1.0 message: version: Input should be '1.0'", "/version", "invalid_value",
                             "Input should be '1.0'");
     }
-    Status depth = check_paths_and_recursion(msg);
+    Status depth = check_paths_and_recursion(msg, options.max_call_depth.value_or(0));
     if (!depth.ok()) {
       Error e = depth.take_error();
       if (body["surfaceId"].is_string()) e.surface_id = body["surfaceId"].as_string();
