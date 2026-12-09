@@ -53,6 +53,12 @@ struct Theme {
   const lv_font_t* code = nullptr;
   /** Font holding the LV_SYMBOL_* glyphs (the built-in Montserrat fonts do). */
   const lv_font_t* icon = nullptr;
+  /**
+   * Fallback font chained onto every font of the theme (via lv_font_t::fallback)
+   * when a glyph is missing. Defaults to symbol_fallback_font(); set to a custom
+   * font (e.g. from lv_font_conv) or nullptr to disable.
+   */
+  const lv_font_t* fallback = nullptr;
 
   // Spacing (pixels).
   int32_t leaf_margin = 6;
@@ -81,6 +87,14 @@ struct Theme {
 
   const lv_font_t* font_or_body(const lv_font_t* f) const { return f ? f : body; }
 };
+
+/**
+ * Built-in fallback font for common Unicode symbols missing from LVGL's
+ * built-in Montserrat fonts (arrows, stars, weather, dashes, curly quotes,
+ * middle dot, math operators, checkmarks). Scales to the font it falls back
+ * from when attached by Surface via Theme::fallback.
+ */
+const lv_font_t* symbol_fallback_font();
 
 /**
  * Initializes LVGL's default theme on `display` with the theme's primary

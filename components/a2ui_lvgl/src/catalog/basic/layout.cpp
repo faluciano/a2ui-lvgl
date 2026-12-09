@@ -8,11 +8,11 @@
 // transparent background (nested cards stay distinct) and carries the leaf
 // margin itself.
 //
-// LVGL flex items never shrink, so a Row would lay long text out at its
-// natural width and overflow. After each flex pass a Row gives its text
-// labels a max width that takes the overflow off them in proportion to their
-// natural width, never below their longest word (CSS flex-shrink: 1 with a
-// min-content floor); the labels then wrap.
+// LVGL flex items never shrink, so a Row narrows its text labels itself after
+// each layout pass (down to their longest word, then breaking words if even
+// those do not fit). LVGL's flex layout also omits a grown item's margins
+// from its track budget while still adding them to the item's advance, so a
+// Row caps grown children's max_width to leave room for their margins.
 
 #include <cstring>
 
@@ -66,83 +66,218 @@ int32_t min_content_width(lv_obj_t* o) {
 }
 
 /**
- * LV_EVENT_LAYOUT_CHANGED of a Row: when the children overflow, narrows
- * its text labels. The result depends only on the texts and the other
- * children's sizes, not on the labels' current widths, so the next layout
- * pass reaches the same widths and the layout settles.
+ * LV_EVENT_LAYOUT_CHANGED of a Row:
+ *   1. When the children overflow, narrows shrinkable text labels proportionally
+ *      down to their longest word, and if even the longest words overflow,
+ *      narrows them further so LVGL breaks long words instead of clipping.
+ *   2. When any grown child has horizontal margins, caps grown children's
+ *      max_width so LVGL's flex layout (which forgets grown items' margins
+ *      when dividing free space) does not push the last child past the edge.
+ *
+ * The widths depend only on the row's content width, texts and non-grown
+ * siblings, never on the caps written here, so the next pass settles.
  */
-void shrink_row_text(lv_event_t* e) {
+void fit_row_children(lv_event_t* e) {
   lv_obj_t* row = lv_event_get_current_target_obj(e);
-  struct Item {
+  const int32_t content_w = lv_obj_get_content_width(row);
+  if (content_w <= 0) return;
+
+  struct TextItem {
     lv_obj_t* obj;
     int32_t natural;
     int32_t target;
+    int32_t margin_x;
     bool frozen;
   };
-  // Rows rarely hold more texts than this; further ones keep their width.
-  constexpr int kMaxItems = 8;
-  Item items[kMaxItems];
-  int count = 0;
+  struct GrowItem {
+    lv_obj_t* obj;
+    uint8_t grow;
+    int32_t min_w;
+    int32_t margin_x;
+    int32_t target;
+    bool frozen;
+  };
+
+  constexpr int kMaxItems = 16;
+  TextItem texts[kMaxItems];
+  GrowItem grows[kMaxItems];
+  int text_count = 0;
+  int grow_count = 0;
+  int32_t fixed_used = 0;
+  int32_t grow_margins = 0;
   int32_t used = 0;
   int32_t visible = 0;
+
   const uint32_t n = lv_obj_get_child_count(row);
   for (uint32_t i = 0; i < n; ++i) {
     lv_obj_t* c = lv_obj_get_child(row, static_cast<int32_t>(i));
     if (lv_obj_is_hidden(c) || lv_obj_is_ignore_layout(c) || lv_obj_is_floating(c)) continue;
     ++visible;
-    used += lv_obj_get_style_margin_left(c, LV_PART_MAIN) + lv_obj_get_style_margin_right(c, LV_PART_MAIN);
-    if (count < kMaxItems && shrinkable(c)) {
-      Item& it = items[count++];
+    const int32_t margin_x =
+        lv_obj_get_style_margin_left(c, LV_PART_MAIN) + lv_obj_get_style_margin_right(c, LV_PART_MAIN);
+    const uint8_t grow = lv_obj_get_style_flex_grow(c, LV_PART_MAIN);
+    if (text_count < kMaxItems && shrinkable(c)) {
+      TextItem& it = texts[text_count++];
       it.obj = c;
       it.natural = text_width(lv_label_get_text(c), c) + pad_x(c);
       it.target = it.natural;
+      it.margin_x = margin_x;
       it.frozen = false;
-      used += it.natural;
-    } else if (lv_obj_get_style_flex_grow(c, LV_PART_MAIN) > 0) {
-      const int32_t min_w = lv_obj_get_style_min_width(c, LV_PART_MAIN);
-      if (!LV_COORD_IS_PCT(min_w)) used += min_w;  // Grown items start at their minimum.
+      used += it.natural + margin_x;
+    } else if (grow > 0) {
+      int32_t min_w = lv_obj_get_style_min_width(c, LV_PART_MAIN);
+      if (LV_COORD_IS_PCT(min_w) || min_w < 0) min_w = 0;
+      if (grow_count < kMaxItems) {
+        GrowItem& g = grows[grow_count++];
+        g.obj = c;
+        g.grow = grow;
+        g.min_w = min_w;
+        g.margin_x = margin_x;
+        g.target = min_w;
+        g.frozen = false;
+      }
+      grow_margins += margin_x;
+      used += min_w + margin_x;
     } else {
-      used += lv_obj_get_width(c);
+      const int32_t w = lv_obj_get_width(c) + margin_x;
+      fixed_used += w;
+      used += w;
     }
   }
-  if (count == 0) return;
-  if (visible > 1) used += lv_obj_get_style_pad_column(row, LV_PART_MAIN) * (visible - 1);
-  const int32_t overflow = used - lv_obj_get_content_width(row);
-  // Each text gives up a share of the overflow proportional to its natural
-  // width; one that would go below its longest word stops there and the
-  // rest is shared again among the others.
-  int32_t left = overflow;
-  for (;;) {
-    int64_t basis = 0;
-    for (int i = 0; i < count; ++i) {
-      if (items[i].frozen) continue;
-      items[i].target = items[i].natural;
-      basis += items[i].natural;
-    }
-    if (left <= 0) break;
-    if (basis <= 0) break;
-    bool froze = false;
-    for (int i = 0; i < count; ++i) {
-      Item& it = items[i];
-      if (it.frozen) continue;
-      const int32_t cut = static_cast<int32_t>((static_cast<int64_t>(left) * it.natural + basis - 1) / basis);
-      it.target = it.natural - cut;
-      const int32_t floor = min_content_width(it.obj);
-      if (it.target < floor) {
-        it.target = floor < it.natural ? floor : it.natural;
-        it.frozen = true;
-        left -= it.natural - it.target;
-        froze = true;
+  if (text_count == 0 && grow_count == 0) return;
+
+  const int32_t gaps = visible > 1 ? lv_obj_get_style_pad_column(row, LV_PART_MAIN) * (visible - 1) : 0;
+  used += gaps;
+  const bool definite = lv_obj_get_style_width(row, LV_PART_MAIN) != LV_SIZE_CONTENT;
+  const int32_t overflow = used - content_w;
+
+  int32_t text_used = 0;
+  if (text_count > 0) {
+    // Pass 1: give up overflow proportionally down to each label's longest word.
+    int32_t left = overflow;
+    for (;;) {
+      int64_t basis = 0;
+      for (int i = 0; i < text_count; ++i) {
+        if (texts[i].frozen) continue;
+        texts[i].target = texts[i].natural;
+        basis += texts[i].natural;
+      }
+      if (left <= 0 || basis <= 0) break;
+      bool froze = false;
+      for (int i = 0; i < text_count; ++i) {
+        TextItem& it = texts[i];
+        if (it.frozen) continue;
+        const int32_t cut = static_cast<int32_t>((static_cast<int64_t>(left) * it.natural + basis - 1) / basis);
+        it.target = it.natural - cut;
+        const int32_t floor = min_content_width(it.obj);
+        if (it.target < floor) {
+          it.target = floor < it.natural ? floor : it.natural;
+          it.frozen = true;
+          left -= it.natural - it.target;
+          froze = true;
+        }
+      }
+      if (!froze) {
+        left = 0;
+        break;
       }
     }
-    if (!froze) break;
+    // Pass 2: if even the longest words overflow, shrink further so long words wrap mid-word.
+    if (left > 0) {
+      int32_t base[kMaxItems];
+      for (int i = 0; i < text_count; ++i) {
+        base[i] = texts[i].target;
+        texts[i].frozen = false;
+      }
+      for (;;) {
+        int64_t basis = 0;
+        for (int i = 0; i < text_count; ++i) {
+          if (texts[i].frozen) continue;
+          texts[i].target = base[i];
+          basis += base[i];
+        }
+        if (left <= 0 || basis <= 0) break;
+        bool froze = false;
+        for (int i = 0; i < text_count; ++i) {
+          TextItem& it = texts[i];
+          if (it.frozen) continue;
+          const int32_t cut = static_cast<int32_t>((static_cast<int64_t>(left) * base[i] + basis - 1) / basis);
+          it.target = base[i] - cut;
+          const int32_t floor = pad_x(it.obj) + 1;
+          if (it.target < floor) {
+            it.target = floor < base[i] ? floor : base[i];
+            it.frozen = true;
+            left -= base[i] - it.target;
+            froze = true;
+          }
+        }
+        if (!froze) break;
+      }
+    }
+    // Without overflow the labels keep the cap layout_children gives them.
+    for (int i = 0; i < text_count; ++i) {
+      const TextItem& it = texts[i];
+      const bool narrowed = overflow > 0 && it.target < it.natural;
+      const int32_t cap = narrowed ? it.target : (definite ? lv_pct(100) : LV_COORD_MAX);
+      if (lv_obj_get_style_max_width(it.obj, LV_PART_MAIN) != cap) lv_obj_set_style_max_width(it.obj, cap, 0);
+      text_used += (narrowed ? it.target : it.natural) + it.margin_x;
+    }
   }
-  // Without overflow the labels keep the cap layout_children gives them.
-  const bool definite = lv_obj_get_style_width(row, LV_PART_MAIN) != LV_SIZE_CONTENT;
-  for (int i = 0; i < count; ++i) {
-    const Item& it = items[i];
-    const int32_t cap = overflow > 0 && it.target < it.natural ? it.target : (definite ? lv_pct(100) : LV_COORD_MAX);
-    if (lv_obj_get_style_max_width(it.obj, LV_PART_MAIN) != cap) lv_obj_set_style_max_width(it.obj, cap, 0);
+
+  // Compensate LVGL's flex grow calculation omitting grown items' margins.
+  if (grow_count > 0 && definite) {
+    if (grow_margins == 0) {
+      for (int i = 0; i < grow_count; ++i) {
+        const int32_t w = lv_obj_get_style_width(grows[i].obj, LV_PART_MAIN);
+        if ((w == LV_SIZE_CONTENT || LV_COORD_IS_PCT(w)) &&
+            lv_obj_get_style_max_width(grows[i].obj, LV_PART_MAIN) != lv_pct(100)) {
+          lv_obj_set_style_max_width(grows[i].obj, lv_pct(100), 0);
+        }
+      }
+      return;
+    }
+    int32_t rem = content_w - fixed_used - gaps - text_used - grow_margins;
+    if (rem < 0) rem = 0;
+    for (;;) {
+      int32_t weight_sum = 0;
+      for (int i = 0; i < grow_count; ++i) {
+        if (!grows[i].frozen) weight_sum += grows[i].grow;
+      }
+      if (weight_sum <= 0) break;
+      bool froze = false;
+      for (int i = 0; i < grow_count; ++i) {
+        if (grows[i].frozen) continue;
+        const int32_t share = static_cast<int32_t>((static_cast<int64_t>(rem) * grows[i].grow) / weight_sum);
+        if (share < grows[i].min_w) {
+          grows[i].target = grows[i].min_w;
+          grows[i].frozen = true;
+          rem -= grows[i].target;
+          if (rem < 0) rem = 0;
+          froze = true;
+        }
+      }
+      if (!froze) {
+        int32_t assigned = 0;
+        for (int i = 0; i < grow_count; ++i) {
+          if (grows[i].frozen) continue;
+          grows[i].target = static_cast<int32_t>((static_cast<int64_t>(rem) * grows[i].grow) / weight_sum);
+          assigned += grows[i].target;
+        }
+        int32_t extra = rem - assigned;
+        for (int i = 0; i < grow_count && extra > 0; ++i) {
+          if (!grows[i].frozen) {
+            ++grows[i].target;
+            --extra;
+          }
+        }
+        break;
+      }
+    }
+    for (int i = 0; i < grow_count; ++i) {
+      if (lv_obj_get_style_max_width(grows[i].obj, LV_PART_MAIN) != grows[i].target) {
+        lv_obj_set_style_max_width(grows[i].obj, grows[i].target, 0);
+      }
+    }
   }
 }
 
@@ -158,7 +293,7 @@ class FlexContainer : public ComponentInstance {
     if (kind_ == Kind::List) {
       lv_obj_set_scrollable(obj_, true);
     } else if (kind_ == Kind::Row) {
-      lv_obj_add_event_cb(obj_, shrink_row_text, LV_EVENT_LAYOUT_CHANGED, nullptr);
+      lv_obj_add_event_cb(obj_, fit_row_children, LV_EVENT_LAYOUT_CHANGED, nullptr);
     }
     return obj_;
   }

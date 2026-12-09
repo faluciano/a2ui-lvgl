@@ -31,6 +31,7 @@ NodeView* find_in(NodeView* v, std::string_view id) {
 Surface::Surface(a2ui::SurfaceModel& model, lv_obj_t* parent, SurfaceConfig config)
     : model_(&model), config_(std::move(config)), theme_(config_.theme ? *config_.theme : Theme::light()) {
   config_.theme = nullptr;  // Copied into theme_.
+  apply_font_fallback();
   container_ = lv_obj_create(parent);
   lv_obj_remove_style_all(container_);
   if (config_.fill_parent) {
@@ -64,6 +65,81 @@ Surface::~Surface() {
 }
 
 void Surface::unmount() { teardown(true); }
+
+void Surface::apply_font_fallback() {
+  const lv_font_t* fb = theme_.fallback;
+  if (!fb) return;
+
+  const lv_font_t** slots[] = {
+      &theme_.body,       &theme_.caption,    &theme_.heading[0], &theme_.heading[1],
+      &theme_.heading[2], &theme_.heading[3], &theme_.heading[4], &theme_.heading[5],
+      &theme_.bold,       &theme_.italic,     &theme_.code,       &theme_.icon,
+  };
+  const lv_font_t* sym = symbol_fallback_font();
+
+  // Deduplicate distinct primary fonts and count wrapper nodes needed so
+  // font_wrappers_ never reallocates (lv_font_t::fallback points into it).
+  std::vector<const lv_font_t*> unique;
+  size_t needed = 0;
+  for (const lv_font_t** slot : slots) {
+    const lv_font_t* f = *slot;
+    if (!f || f == fb) continue;
+    bool seen = false;
+    for (const lv_font_t* u : unique) {
+      if (u == f) {
+        seen = true;
+        break;
+      }
+    }
+    if (seen) continue;
+    size_t chain_len = 0;
+    bool already = false;
+    for (const lv_font_t* p = f; p && chain_len < 8; p = p->fallback) {
+      if (p == fb) {
+        already = true;
+        break;
+      }
+      ++chain_len;
+    }
+    if (already) continue;
+    unique.push_back(f);
+    needed += chain_len + (fb == sym ? 1 : 0);
+  }
+  if (unique.empty()) return;
+
+  font_wrappers_.reserve(needed);
+  std::vector<const lv_font_t*> mapped(unique.size(), nullptr);
+  for (size_t i = 0; i < unique.size(); ++i) {
+    const lv_font_t* src = unique[i];
+    const lv_font_t* tail_fb = fb;
+    if (fb == sym) {
+      lv_font_t sized = *sym;
+      sized.line_height = src->line_height;
+      sized.base_line = src->base_line;
+      font_wrappers_.push_back(sized);
+      tail_fb = &font_wrappers_.back();
+    }
+    const size_t first = font_wrappers_.size();
+    size_t depth = 0;
+    for (const lv_font_t* p = src; p && depth < 8; p = p->fallback, ++depth) {
+      font_wrappers_.push_back(*p);
+    }
+    for (size_t k = first; k + 1 < font_wrappers_.size(); ++k) {
+      font_wrappers_[k].fallback = &font_wrappers_[k + 1];
+    }
+    font_wrappers_.back().fallback = tail_fb;
+    mapped[i] = &font_wrappers_[first];
+  }
+
+  for (const lv_font_t** slot : slots) {
+    for (size_t i = 0; i < unique.size(); ++i) {
+      if (*slot == unique[i]) {
+        *slot = mapped[i];
+        break;
+      }
+    }
+  }
+}
 
 void Surface::on_root(const NodePtr& root) {
   if (!container_) return;

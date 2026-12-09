@@ -27,6 +27,22 @@ namespace {
 
 namespace md = markdown;
 
+/** Drops invisible Unicode variation selectors (U+FE0E, U+FE0F) so fonts without them never draw a box. */
+std::string strip_variation_selectors(std::string_view s) {
+  std::string out;
+  out.reserve(s.size());
+  for (size_t i = 0; i < s.size();) {
+    if (i + 2 < s.size() && static_cast<unsigned char>(s[i]) == 0xEF &&
+        static_cast<unsigned char>(s[i + 1]) == 0xB8 &&
+        (static_cast<unsigned char>(s[i + 2]) == 0x8E || static_cast<unsigned char>(s[i + 2]) == 0x8F)) {
+      i += 3;
+      continue;
+    }
+    out += s[i++];
+  }
+  return out;
+}
+
 class Text : public ComponentInstance {
  public:
   lv_obj_t* mount(NodeView& view, lv_obj_t* parent) override {
@@ -44,7 +60,7 @@ class Text : public ComponentInstance {
     const bool variant_changed = variant != variant_;
     variant_ = variant;
 
-    md::Document doc = md::parse(text);
+    md::Document doc = md::parse(strip_variation_selectors(text));
     const Theme& t = view.theme();
     // A lone heading of plain runs still fits in one label (with the heading font).
     const bool lone_heading = doc.blocks.size() == 1 && doc.blocks[0].kind == md::Block::Kind::Heading &&
