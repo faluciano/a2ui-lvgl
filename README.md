@@ -21,7 +21,7 @@ Screenshots from an ESP32-P4 board are in
 
 ## Status
 
-**Pre-release (0.2.0).** It runs on an ESP32-P4 board. Everything is also <!-- x-release-please-version -->
+**Pre-release (0.2.1).** It runs on an ESP32-P4 board. Everything is also <!-- x-release-please-version -->
 tested on a Linux host against the upstream A2UI test suites, and the device
 build is compile-checked for four chips. Other chips and displays have not
 been tried yet; please
@@ -125,7 +125,7 @@ To use the libraries in your own project, add them from the
 
 <!-- x-release-please-start-version -->
 ```sh
-idf.py add-dependency "faluciano/a2ui_lvgl^0.2.0"
+idf.py add-dependency "faluciano/a2ui_lvgl^0.2.1"
 ```
 <!-- x-release-please-end -->
 

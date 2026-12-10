@@ -3,32 +3,22 @@
 This project follows [Semantic Versioning](https://semver.org). Until 1.0.0,
 minor versions may change the API.
 
-## Unreleased
+## [0.2.1](https://github.com/faluciano/a2ui-lvgl/compare/v0.2.0...v0.2.1) (2026-12-10)
 
-- Memory, stack and timing figures measured on an ESP32-P4 board (Elecrow
-  CrowPanel Advanced 7") in docs/porting.md and the README, with board
-  screenshots. The stack figures replace the host estimate for nested
-  function calls: each call beyond 5 costs about 820 bytes on the ESP32-P4,
-  and a check is evaluated outside the tree recursion, so the 40 KB task
-  stack covers every default limit, 21-call checks included.
-- `tools/board_bench`: draws all 43 upstream examples on a board's display
-  and prints per-card times, heap, frame times, peak stack and screenshots.
-  Headless by default (any target, no frame times); the CrowPanel's panel
-  driver is selected by its `sdkconfig.board.crowpanel_p4`. CI builds it
-  headless for the ESP32-P4 and ESP32-S3.
-- `tools/stack_probe` takes other stress messages with
-  `-DPROBE_STRESS_DIR=<dir>`, and both tools have the CrowPanel's settings
-  (`sdkconfig.board.crowpanel_p4`).
-- `Row` no longer clips its last child on narrow cards (#16): `fit_row_children`
-  accounts for grown children's horizontal margins (which LVGL's flex layout
-  omits from its grow budget) and breaks long words when even the children's
-  longest words exceed the row width.
-- Missing glyphs in `Text` no longer draw as boxes for common symbols (#17):
-  `Text` drops invisible variation selectors (`U+FE0E`, `U+FE0F`), and
-  `Theme::fallback` defaults to `symbol_fallback_font()`, a built-in vector
-  fallback (arrows, stars, weather, dashes, quotes, checkmarks, middle dot,
-  math signs) chained by `Surface` at each theme font's size. Documented in
-  `docs/adapter.md`.
+### Bug Fixes
+
+* `Row` no longer clips its last child on narrow cards ([#16](https://github.com/faluciano/a2ui-lvgl/issues/16), [#18](https://github.com/faluciano/a2ui-lvgl/pull/18)): `fit_row_children` accounts for grown children's horizontal margins (which LVGL's flex layout omits from its grow budget) and breaks long words when even the children's longest words exceed the row width.
+* Missing glyphs in `Text` no longer draw as boxes for common symbols ([#17](https://github.com/faluciano/a2ui-lvgl/issues/17), [#18](https://github.com/faluciano/a2ui-lvgl/pull/18)): `Text` drops invisible variation selectors (`U+FE0E`, `U+FE0F`), and `Theme::fallback` defaults to `symbol_fallback_font()`, a built-in vector fallback (arrows, stars, weather, dashes, quotes, checkmarks, middle dot, math signs) chained by `Surface` at each theme font's size. Documented in `docs/adapter.md`.
+
+### Documentation & Tools
+
+* Memory, stack and timing figures measured on an ESP32-P4 board (Elecrow CrowPanel Advanced 7") in `docs/porting.md` and the README, with board screenshots ([#15](https://github.com/faluciano/a2ui-lvgl/pull/15)). The stack figures replace the host estimate for nested function calls: each call beyond 5 costs about 820 bytes on the ESP32-P4, and a check is evaluated outside the tree recursion, so the 40 KB task stack covers every default limit, 21-call checks included.
+* `tools/board_bench`: draws all 43 upstream examples on a board's display and prints per-card times, heap, frame times, peak stack and screenshots. Headless by default (any target, no frame times); the CrowPanel's panel driver is selected by its `sdkconfig.board.crowpanel_p4`. CI builds it headless for the ESP32-P4 and ESP32-S3.
+* `tools/stack_probe` takes other stress messages with `-DPROBE_STRESS_DIR=<dir>`, and both tools have the CrowPanel's settings (`sdkconfig.board.crowpanel_p4`).
+
+### Continuous Integration
+
+* automate releases with release-please ([#19](https://github.com/faluciano/a2ui-lvgl/issues/19)) ([a09c76b](https://github.com/faluciano/a2ui-lvgl/commit/a09c76b50110e45ddb74bedab17c01f27d6168d0))
 
 ## 0.2.0
 
