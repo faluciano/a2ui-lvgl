@@ -21,7 +21,7 @@ Screenshots from an ESP32-P4 board are in
 
 ## Status
 
-**Pre-release (0.2.0).** It runs on an ESP32-P4 board. Everything is also
+**Pre-release (0.2.0).** It runs on an ESP32-P4 board. Everything is also <!-- x-release-please-version -->
 tested on a Linux host against the upstream A2UI test suites, and the device
 build is compile-checked for four chips. Other chips and displays have not
 been tried yet; please
@@ -123,9 +123,11 @@ idf.py build flash monitor
 To use the libraries in your own project, add them from the
 [ESP Component Registry](https://components.espressif.com/components/faluciano/a2ui_lvgl):
 
+<!-- x-release-please-start-version -->
 ```sh
 idf.py add-dependency "faluciano/a2ui_lvgl^0.2.0"
 ```
+<!-- x-release-please-end -->
 
 That also brings in `a2ui_core` and LVGL. To track this repository instead,
 use a git dependency in `main/idf_component.yml`:
