@@ -44,6 +44,23 @@ tools/build_examples.sh esp32s3    # one chip
 4. If you changed how something looks, run `make renders` and attach a before
    and after image.
 
+## Commit messages and releases
+
+Releases are managed by [release-please](https://github.com/googleapis/release-please),
+so commit subjects on `main` (and squash-merged PR titles) should follow
+[Conventional Commits](https://www.conventionalcommits.org/):
+
+- `fix: ...` — bug fix (bumps patch)
+- `feat: ...` — new feature (bumps minor)
+- `feat!: ...` — breaking change (bumps minor while `< 1.0.0`, major from `1.0.0`)
+- `docs:`, `ci:`, `chore:`, `refactor:`, `test:` — no release bump on their own
+
+Pushing conventional commits to `main` opens or updates a rolling Release PR
+that bumps every versioned file (`CMakeLists.txt`, the `idf_component.yml`
+manifests, `README.md`, and `CHANGELOG.md`). Merging that PR creates the
+`vX.Y.Z` tag and GitHub Release and uploads `a2ui_core` and `a2ui_lvgl` to the
+ESP Component Registry.
+
 ## Code rules
 
 The code runs on microcontrollers, which sets a few rules:

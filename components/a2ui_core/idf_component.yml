@@ -1,4 +1,4 @@
-version: "0.2.0"
+version: "0.2.0" # x-release-please-version
 description: A2UI v1.0 protocol core for embedded renderers - messages, data model, catalogs, expressions, agent calls. No UI dependency.
 license: Apache-2.0
 url: https://github.com/faluciano/a2ui-lvgl

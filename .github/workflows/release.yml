@@ -1,32 +1,86 @@
 name: Release
 
-# Publishes both components to the ESP Component Registry when a version tag
-# (v0.1.0, v1.2.3, ...) is pushed. It needs a repository secret named
-# IDF_COMPONENT_API_TOKEN; without it the job reports that and does nothing.
+# Manages release PRs, tags, and GitHub Releases via release-please on pushes
+# to main, and publishes both components to the ESP Component Registry when a
+# release is created (or when manually dispatched with a tag).
+#
+# Optional secrets:
+# - APP_ID + APP_PRIVATE_KEY: GitHub App credentials so release PRs trigger CI
+#   automatically (otherwise falls back to GITHUB_TOKEN).
+# - IDF_COMPONENT_API_TOKEN: ESP Component Registry token; without it the
+#   registry upload step reports that and skips.
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish_tag:
+        description: "Optional existing version tag (e.g. v0.2.1) to publish directly to the ESP Component Registry"
+        required: false
+        type: string
 
 permissions:
   contents: read
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
+  release-please:
+    name: Release Please
+    if: github.event_name != 'workflow_dispatch' || inputs.publish_tag == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - name: Generate GitHub App token
+        id: app-token
+        env:
+          APP_ID: ${{ secrets.APP_ID }}
+          APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+        if: env.APP_ID != '' && env.APP_PRIVATE_KEY != ''
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+
+      - name: Run release-please
+        id: release
+        uses: googleapis/release-please-action@v4
+        with:
+          token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+
   registry:
     name: Publish to the ESP Component Registry
+    needs: [release-please]
+    if: >-
+      !cancelled() && (
+        (github.event_name == 'workflow_dispatch' && inputs.publish_tag != '') ||
+        (needs.release-please.result == 'success' && needs.release-please.outputs.release_created == 'true')
+      )
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
       IDF_COMPONENT_API_TOKEN: ${{ secrets.IDF_COMPONENT_API_TOKEN }}
+      RELEASE_TAG: ${{ inputs.publish_tag || needs.release-please.outputs.tag_name }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.publish_tag || needs.release-please.outputs.tag_name }}
       - name: Check that the tag matches the component versions
         run: |
-          tag="${GITHUB_REF_NAME#v}"
+          tag="${RELEASE_TAG#v}"
           for manifest in components/a2ui_core/idf_component.yml components/a2ui_lvgl/idf_component.yml; do
-            version="$(sed -n 's/^version: *"\{0,1\}\([^"]*\)"\{0,1\} *$/\1/p' "$manifest")"
+            version="$(sed -n 's/^version: *"\{0,1\}\([^"# ]*\)"\{0,1\} *\(#.*\)\{0,1\}$/\1/p' "$manifest")"
             if [ "$version" != "$tag" ]; then
-              echo "::error file=$manifest::version is $version but the tag is $GITHUB_REF_NAME"
+              echo "::error file=$manifest::version is '$version' but the tag is $RELEASE_TAG"
               exit 1
             fi
           done
