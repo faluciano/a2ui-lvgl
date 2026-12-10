@@ -323,10 +323,20 @@ class Slider : public ComponentInstance {
     const std::string label = view.string_prop("label");
     set_label_text(label_, label);
     lv_obj_set_hidden(header_, label.empty());
-    min_ = view.number_prop("min", 0);
-    max_ = view.number_prop("max", 100);
+    // A bound that is not finite (JSON such as -1e400 parses to infinity) is
+    // treated as absent, and a range too wide to divide falls back to the
+    // default, so positions and written values never become NaN or infinite.
+    min_ = finite_or(view.number_prop("min", 0), 0);
+    max_ = finite_or(view.number_prop("max", 100), 100);
     if (!(max_ > min_)) max_ = min_ + 1;
-    steps_ = static_cast<int32_t>(view.number_prop("steps", 0));
+    if (!std::isfinite(max_ - min_)) {
+      min_ = 0;
+      max_ = 100;
+    }
+    // Steps that are not a usable count (infinite, NaN, below 1, or more
+    // positions than the track can show) leave the slider continuous.
+    const double steps = view.number_prop("steps", 0);
+    steps_ = std::isfinite(steps) && steps >= 1 && steps <= kMaxSteps ? static_cast<int32_t>(steps) : 0;
     if (steps_ > 0) {
       mode_ = Mode::Steps;
       lv_slider_set_range(slider_, 0, steps_);
@@ -366,8 +376,12 @@ class Slider : public ComponentInstance {
  private:
   enum class Mode { Direct, Steps, Scaled };
   static constexpr int32_t kScale = 1000;
+  static constexpr double kMaxSteps = 100000;
+
+  static double finite_or(double v, double fallback) { return std::isfinite(v) ? v : fallback; }
 
   int32_t to_pos(double v) const {
+    if (std::isnan(v)) v = min_;
     if (v < min_) v = min_;
     if (v > max_) v = max_;
     switch (mode_) {
