@@ -30,6 +30,13 @@ minor versions may change the API.
   math signs) chained by `Surface` at each theme font's size. Documented in
   `docs/adapter.md`.
 
+## [0.2.1](https://github.com/faluciano/a2ui-lvgl/compare/v0.2.0...v0.2.1) (2026-12-10)
+
+
+### Continuous Integration
+
+* automate releases with release-please ([#19](https://github.com/faluciano/a2ui-lvgl/issues/19)) ([a09c76b](https://github.com/faluciano/a2ui-lvgl/commit/a09c76b50110e45ddb74bedab17c01f27d6168d0))
+
 ## 0.2.0
 
 Tracks upstream A2UI at 642b3e0b (0.1.0 tracked 58379ad4).

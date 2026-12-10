@@ -10,7 +10,7 @@
 # and the render_sample host tool (A2UI_BUILD_TOOLS).
 
 cmake_minimum_required(VERSION 3.16)
-project(a2ui_lvgl VERSION 0.2.0 LANGUAGES C CXX) # x-release-please-version
+project(a2ui_lvgl VERSION 0.2.1 LANGUAGES C CXX) # x-release-please-version
 
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   set(A2UI_IS_TOP_LEVEL ON)
