@@ -15,7 +15,7 @@ give the results below.
 
 | Result | Cases | Meaning |
 |---|---|---|
-| Pass | 726 | |
+| Pass | 730 | |
 | Fail | 0 | |
 | Known failure | 1 | Listed with its reason in `test/known_failures.txt` |
 | Unsupported | 203 | Not run; see below |
@@ -46,7 +46,7 @@ headless LVGL display, with both kinds of catalog: 36 of 36 pass each time.
 
 ## Unit tests
 
-`make unit` runs 111 tests of the core. `make lvgl-smoke` runs 165 checks of
+`make unit` runs 113 tests of the core. `make lvgl-smoke` runs 205 checks of
 the adapter. Formatting output is compared with golden values generated from
 Node's `Intl` (`tools/gen_intl_golden.mjs`).
 

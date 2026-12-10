@@ -6,8 +6,9 @@
 // lifecycle and edge cases that the conformance suites do not reach
 // (object deletion from outside, deletion inside an event handler, real
 // pointer input, fallbacks, registry overrides, Markdown, ISO 8601, text
-// wrapping in rows, svgPath icons, DateTimeInput ranges).
+// wrapping in rows, svgPath icons, DateTimeInput ranges, Slider bounds).
 
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -779,6 +780,38 @@ void test_missing_glyphs_and_fallback() {
 
 }  // namespace
 
+// --- Slider bounds that do not divide ---------------------------------------------------
+
+// -1e400 parses to negative infinity. Such bounds count as absent (as in
+// upstream a2ui_flutter #4108); before, the position was NaN and a drag wrote
+// NaN or infinity into the data model.
+void test_slider_non_finite_bounds() {
+  Fixture f;
+  f.send(R"({"version":"1.0","createSurface":{"surfaceId":"s","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json","dataModel":{"a":5,"b":5,"c":5,"d":5}}})");
+  const a2ui::Status st = f.send(update(R"j([{"id":"root","component":"Column","children":["a","b","c","d"]},
+    {"id":"a","component":"Slider","min":-1e400,"max":10,"value":{"@path":"/a"}},
+    {"id":"b","component":"Slider","min":0,"max":1e400,"value":{"@path":"/b"}},
+    {"id":"c","component":"Slider","min":-1e308,"max":1e308,"value":{"@path":"/c"}},
+    {"id":"d","component":"Slider","min":0,"max":10,"steps":1e12,"value":{"@path":"/d"}}])j").c_str());
+  if (!st.ok()) std::fprintf(stderr, "slider surface: %s\n", st.error().message.c_str());
+  CHECK(st.ok());
+  const struct {
+    const char* id;
+    const char* path;
+    double shown;  // Value read back from the knob position.
+  } cases[] = {{"a", "/a", 5}, {"b", "/b", 5}, {"c", "/c", 5}, {"d", "/d", 5}};
+  for (const auto& c : cases) {
+    const double shown = f.find(c.id)->describe()["value"].as_number();
+    CHECK(std::isfinite(shown));
+    CHECK(std::fabs(shown - c.shown) < 0.1);
+    CHECK(f.find(c.id)->simulate_input(Json(7)));
+    lvgl_env::run(1);
+    const Json written = f.processor->model().get_surface("s")->data_model().value_at(c.path);
+    CHECK(written.is_number() && std::isfinite(written.as_number()));
+    CHECK(std::fabs(written.as_number() - 7) < 0.1);
+  }
+}
+
 int main() {
   lvgl_env::init();
   {
@@ -801,6 +834,7 @@ int main() {
     test_date_time_range();
     test_theme_emphasis_fonts();
     test_missing_glyphs_and_fallback();
+    test_slider_non_finite_bounds();
     lvgl_env::run(2);
     CHECK(lv_obj_get_child_count(lv_screen_active()) == 0);
     lv_display_delete(disp.display);
