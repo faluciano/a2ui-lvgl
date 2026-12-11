@@ -12,11 +12,18 @@ An [A2UI](https://github.com/a2ui-project/a2ui) v1.0 renderer for
 JSON, and an ESP32 draws it with native LVGL widgets and sends the user's
 actions back. The firmware stays the same whatever the agent shows.
 
-![Four A2UI example surfaces rendered by LVGL](docs/images/gallery.png)
+<p>
+  <img src="docs/images/cards/restaurant-card.png" width="240" alt="Restaurant card with a photo">
+  <img src="docs/images/cards/product-card.png" width="240" alt="Product card with a photo and an Add to Cart button">
+  <img src="docs/images/cards/sports-player.png" width="240" alt="Sports player card with a photo and stats">
+  <img src="docs/images/cards/track-list-dark.png" width="240" alt="Track list with album art, dark theme">
+</p>
 
-*Upstream A2UI examples drawn by this library with LVGL at 320x400, light and
-dark theme. These are host renders (`make renders`), not photos of a device.
-Screenshots from an ESP32-P4 board are in
+*Upstream A2UI example cards as a 240 px wide screen draws them (the last
+one in the dark theme), with the photos the examples link to. These are host
+renders of the adapter, pixel for pixel what a device draws. The
+[gallery](docs/gallery.md) has every upstream example on 240 x 320 to
+1024 x 600 screens; screenshots from an ESP32-P4 board are in
 [docs/porting.md](docs/porting.md#time-and-memory-per-card-on-the-esp32-p4).*
 
 ## Status
@@ -31,7 +38,7 @@ been tried yet; please
 |---|---|
 | A2UI core conformance (v1.0 cases) | 730 pass, 0 fail, 1 documented exception |
 | A2UI framework adapter conformance | 36 of 36 |
-| Unit tests | 113, plus 205 LVGL adapter checks |
+| Unit tests | 113, plus 383 LVGL adapter checks |
 | ESP-IDF v6.0 builds | ESP32, ESP32-S3, ESP32-C3, ESP32-P4, no warnings |
 
 The conformance suites pass both with catalogs parsed into RAM and with the
@@ -46,13 +53,19 @@ is skipped and why, are in [docs/conformance.md](docs/conformance.md).
   agent. Number, currency and date formatting are built in for 16 locales, so
   the device needs no ICU.
 - **`a2ui_lvgl`**: all 18 components of the A2UI basic catalog as LVGL 9
-  widgets, a theme, and hooks for images, an on-screen keyboard and
-  accessibility. You can replace any component with your own widget.
+  widgets, a theme, and hooks for images, media playback, an on-screen
+  keyboard and accessibility. All 59 catalog icons are drawn from Material
+  Icons paths, with no font needed. `DataUrlImageLoader` shows PNG and JPEG
+  pictures sent inline as `data:` URLs. You can replace any component with
+  your own widget.
 - **`examples/basic_surface`**: an ESP-IDF app for SPI displays (ST7789,
   ILI9341) or no display at all.
 - **`examples/agent_surface`**: the same over Wi-Fi, talking to a sample agent
   (`sample_agent.py`) that you run on your computer. Its WebSocket transport
   (`a2ui_transport_ws`, with reconnects) is a component you can copy.
+- **`examples/media_surface`**: upstream example cards with photos, a
+  `Video` and an `AudioPlayer` playing on an ESP32-P4 or ESP32-S3, through a
+  demo player that shows how to connect your own decoder.
 
 Both libraries build without exceptions or RTTI and run on a single thread,
 the LVGL task.
@@ -183,7 +196,12 @@ components, the theme, the image loader and the other hooks.
   WebSocket, HTTP streaming, MQTT, BLE or a serial port all work. For a
   WebSocket on ESP-IDF, the example's `a2ui_transport_ws` component does it
   for you; see [docs/transport.md](docs/transport.md).
-- **An image loader**, if you want `Image` components to show pixels.
+- **An image loader**, if you want `Image` components to show pixels from
+  the network or storage. `DataUrlImageLoader` covers inline `data:` URLs and
+  hands every other URL to yours.
+- **A media player**, if you want `Video` and `AudioPlayer` to play: the
+  library draws the poster, the controls and the time, and asks your
+  `MediaPlayer` for the frames and the sound.
 - **Fonts**, if you want bold, italic or glyphs beyond the built-in Montserrat.
 
 ## Use it with plain CMake
@@ -251,9 +269,12 @@ A2UI task.
 
 ## Limitations
 
-- `Video` and `AudioPlayer` render nothing. Register your own component to
-  show a poster or a player.
-- `Image` shows a placeholder until your image loader delivers pixels.
+- `Video` and `AudioPlayer` play only through a `MediaPlayer` you provide
+  (the library has no video or audio decoder). Without one they show the
+  poster or description above disabled controls.
+- `Image` shows a placeholder until a loader delivers pixels.
+  `DataUrlImageLoader` decodes PNG and baseline JPEG; BMP, GIF and SVG
+  pictures need your own loader.
 - The built-in fonts have no bold or italic, and only a small built-in
   symbol fallback (arrows, stars, weather, common punctuation) rather than
   full emoji or non-Latin scripts. Bold, italic and custom fallback fonts
@@ -286,7 +307,8 @@ Bug reports, board test results and pull requests are welcome. Start with
 | `components/a2ui_lvgl` | LVGL adapter. Depends on `a2ui_core` and LVGL. |
 | `examples/basic_surface` | ESP-IDF example app with a built-in surface. |
 | `examples/agent_surface` | ESP-IDF example app that talks to an agent over Wi-Fi, its WebSocket transport component, and the sample agent. |
-| `test/` | Unit tests, the conformance harness, the LVGL adapter tests and the end-to-end test. |
+| `examples/media_surface` | ESP-IDF example app: three surfaces with photos, Video and AudioPlayer, and a demo media player. |
+| `test/` | Unit tests, the conformance harness, the LVGL adapter tests and the end-to-end test. `test/images/` holds every test picture and says what each is for. |
 | `tools/` | Host renderer, desktop simulator, table generators and build scripts. |
 | `docs/` | Adapter guide, transport, porting notes, conformance details. |
 | `third_party/a2ui` | Upstream A2UI (submodule): specification, catalogs, conformance suites. |
