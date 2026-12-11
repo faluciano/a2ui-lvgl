@@ -1,0 +1,41 @@
+menu "A2UI media surface example"
+
+    # The symbol names are tools/board_bench's: this example builds its panel
+    # files (panel_crowpanel_p4.c, panel_headless.c).
+    choice BENCH_DISPLAY
+        prompt "Display"
+        default BENCH_DISPLAY_HEADLESS
+        help
+            Where LVGL draws. "Headless" renders into a RAM buffer, so the
+            example runs on any board and still prints its screenshots.
+            sdkconfig.board.crowpanel_p4 selects the CrowPanel's panel.
+
+        config BENCH_DISPLAY_HEADLESS
+            bool "Headless (no panel)"
+        config BENCH_DISPLAY_CROWPANEL_P4
+            bool "CrowPanel Advanced 7\" (ESP32-P4 MIPI-DSI)"
+            depends on IDF_TARGET_ESP32P4
+    endchoice
+
+    if BENCH_DISPLAY_HEADLESS
+        config BENCH_HRES
+            int "Horizontal resolution"
+            default 1024
+        config BENCH_VRES
+            int "Vertical resolution"
+            default 600
+    endif
+
+    config MEDIA_SCREENSHOTS
+        bool "Print screenshots over the console"
+        default y
+        help
+            Each screenshot takes 10 to 30 seconds at 115200 baud;
+            tools/board_bench/shots.py turns them into PNG files.
+
+    config BENCH_NEEDS_EK79007_DRIVER
+        int
+        default 1 if BENCH_DISPLAY_CROWPANEL_P4
+        default 0
+
+endmenu
