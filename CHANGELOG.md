@@ -3,6 +3,21 @@
 This project follows [Semantic Versioning](https://semver.org). Until 1.0.0,
 minor versions may change the API.
 
+## [0.3.0](https://github.com/faluciano/a2ui-lvgl/compare/v0.2.1...v0.3.0) (2026-12-11)
+
+
+### Features
+
+* **a2ui_lvgl:** Image, Video, AudioPlayer and Icon as the upstream renderers draw them ([77791f6](https://github.com/faluciano/a2ui-lvgl/commit/77791f675e053385abd5ea4ff7e9492e8ce9ba55))
+* **examples:** media_surface, upstream cards with photos and playback on a board ([deeed15](https://github.com/faluciano/a2ui-lvgl/commit/deeed15eeced4dd378f382d7fed0847e8f0516e2))
+* Image, Video, AudioPlayer and Icon as upstream draws them, media example, ESP32 screen gallery ([ea0fd34](https://github.com/faluciano/a2ui-lvgl/commit/ea0fd3444e9ef12a55b9c4f736385e730a951231))
+
+
+### Bug Fixes
+
+* **a2ui_lvgl:** include only LVGL's image decoder private header; Ref in the player test ([1c951b7](https://github.com/faluciano/a2ui-lvgl/commit/1c951b7bd3032c34f8344316c0b65ca21fccd067))
+* **a2ui_lvgl:** treat non-finite Slider bounds as absent ([2deb079](https://github.com/faluciano/a2ui-lvgl/commit/2deb079733614c096464c334d71e2d0aef5b1a31))
+
 ## [0.2.1](https://github.com/faluciano/a2ui-lvgl/compare/v0.2.0...v0.2.1) (2026-12-10)
 
 ### Bug Fixes

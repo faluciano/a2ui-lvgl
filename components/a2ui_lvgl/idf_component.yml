@@ -1,4 +1,4 @@
-version: "0.2.1" # x-release-please-version
+version: "0.3.0" # x-release-please-version
 description: Renders A2UI v1.0 surfaces with LVGL 9 widgets - an agent describes the screen in JSON and the device draws it.
 license: Apache-2.0
 url: https://github.com/faluciano/a2ui-lvgl
@@ -22,5 +22,5 @@ dependencies:
   idf: ">=5.4"
   lvgl/lvgl: "^9.6"
   faluciano/a2ui_core:
-    version: "0.2.1" # x-release-please-version
+    version: "0.3.0" # x-release-please-version
     override_path: ../a2ui_core
