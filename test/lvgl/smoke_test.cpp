@@ -1170,7 +1170,7 @@ class FakePlayer : public a2ui_lvgl::MediaPlayer {
                                                 a2ui_lvgl::MediaStateListener on_state) override {
     requests.push_back(request);
     if (request.url.find("unplayable") != std::string::npos) return nullptr;
-    auto s = std::make_shared<FakeSession>(&alive);
+    a2ui::Ref<FakeSession> s = a2ui::make_ref<FakeSession>(&alive);
     s->report = on_state;
     a2ui_lvgl::MediaState ready;
     ready.status = a2ui_lvgl::MediaStatus::Ready;
@@ -1180,7 +1180,7 @@ class FakePlayer : public a2ui_lvgl::MediaPlayer {
     return s;
   }
   std::vector<a2ui_lvgl::MediaRequest> requests;
-  std::weak_ptr<FakeSession> last;
+  a2ui::WeakRef<FakeSession> last;
   int alive = 0;
 };
 

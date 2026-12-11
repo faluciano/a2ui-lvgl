@@ -7,9 +7,10 @@
 #include <cstring>
 #include <string>
 
-// lv_image_decoder_open/get_area/close and lv_image_cache_drop are public
-// functions of LVGL 9 declared only in its private headers.
-#include "lvgl_private.h"
+// lv_image_decoder_dsc_t's fields are private to LVGL 9; include only that
+// header, not the whole lvgl_private.h, which pulls in driver headers such as
+// SDL's that an application may not have on its include path.
+#include "src/image/lv_image_decoder_private.h"
 
 namespace a2ui_lvgl {
 
