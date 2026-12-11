@@ -1235,7 +1235,7 @@ void test_video_and_audio() {
     CHECK(!f.find("bad")->describe()["playEnabled"].as_bool());
 
     // The audio session (the last one opened) through a full cycle.
-    std::shared_ptr<FakeSession> session = player.last.lock();
+    a2ui::Ref<FakeSession> session = player.last.lock();
     CHECK(session != nullptr);
     CHECK(f.find("a")->simulate_gesture());
     CHECK(session->calls.size() == 1 && session->calls[0] == "play");
@@ -1275,7 +1275,7 @@ void test_video_and_audio() {
 
     // Video frames replace the poster while the session provides them.
     f.send(update(R"([{"id":"v","component":"Video","url":"https://x/w.mp4","posterUrl":"https://x/p.png"}])").c_str());
-    std::shared_ptr<FakeSession> vs = player.last.lock();
+    a2ui::Ref<FakeSession> vs = player.last.lock();
     CHECK(vs != nullptr && player.requests.back().url == "https://x/w.mp4");
     CHECK(player.requests.back().width > 0 && player.requests.back().height > 0);
     st.status = a2ui_lvgl::MediaStatus::Playing;
