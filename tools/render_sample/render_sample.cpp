@@ -4,10 +4,15 @@
 // Renders an A2UI message file through a2ui_lvgl on a headless LVGL display
 // and writes the frame as a PNG, so humans can look at adapter output.
 //
-//   render_sample <example.json> <out.png> [--size 480x800] [--dark]
+//   render_sample <example.json> <out.png> [--size 480x800] [--dark] [--progressive]
+//
+// --progressive accepts references to components that have not arrived yet
+// (ValidationConfig::allow_dangling_references), as a renderer that draws a
+// streamed surface does; the default is the core's strict validation.
 //
 // The input is an upstream example ({"messages": [...]}) or a bare message
-// array. Images show their placeholder boxes (no image loader).
+// array. data: URL images (PNG, JPEG) are decoded with DataUrlImageLoader;
+// other image URLs show their placeholder boxes.
 
 #include <cstdio>
 #include <cstdlib>
@@ -38,7 +43,7 @@ std::string read_file(const std::string& path, bool* ok) {
 }
 
 int usage() {
-  std::fprintf(stderr, "usage: render_sample <example.json> <out.png> [--size WxH] [--dark]\n");
+  std::fprintf(stderr, "usage: render_sample <example.json> <out.png> [--size WxH] [--dark] [--progressive]\n");
   return 2;
 }
 
@@ -50,9 +55,12 @@ int main(int argc, char** argv) {
   const std::string out = argv[2];
   int32_t width = 480, height = 800;
   bool dark = false;
+  bool progressive = false;
   for (int i = 3; i < argc; ++i) {
     std::string a = argv[i];
-    if (a == "--dark") {
+    if (a == "--progressive") {
+      progressive = true;
+    } else if (a == "--dark") {
       dark = true;
     } else if (a == "--size" && i + 1 < argc) {
       const std::string v = argv[++i];
@@ -94,14 +102,21 @@ int main(int argc, char** argv) {
     }
     a2ui::basic_catalog::bind_functions(*cat.value());
     a2ui::MessageProcessorOptions options;
+    if (progressive) {
+      a2ui::ValidationConfig validation = a2ui::ValidationConfig::strict();
+      validation.allow_dangling_references = true;
+      options.validation_config = validation;
+    }
     options.outbound_listener = [](const a2ui::Json& m) { std::printf("outbound: %s\n", m.dump().c_str()); };
     a2ui::MessageProcessor processor({cat.value()}, options);
     a2ui::Status st = processor.process_messages(messages);
     if (!st.ok()) std::fprintf(stderr, "warning: %s\n", st.error().message.c_str());
 
     std::vector<std::unique_ptr<a2ui_lvgl::Surface>> views;
+    static a2ui_lvgl::DataUrlImageLoader image_loader;
     a2ui_lvgl::SurfaceConfig config;
     config.registry = &a2ui_lvgl::basic_registry();
+    config.services.image_loader = &image_loader;
     config.theme = &theme;
     for (const auto& s : processor.model().surfaces()) {
       views.push_back(std::make_unique<a2ui_lvgl::Surface>(*s.second, lv_screen_active(), config));

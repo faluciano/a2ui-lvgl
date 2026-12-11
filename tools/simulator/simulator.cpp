@@ -315,8 +315,10 @@ int main(int argc, char** argv) {
     };
     a2ui::MessageProcessor processor({cat.value()}, std::move(options));
 
+    static a2ui_lvgl::DataUrlImageLoader image_loader;  // data: URL images
     a2ui_lvgl::SurfaceConfig config;
     config.registry = &a2ui_lvgl::basic_registry();
+    config.services.image_loader = &image_loader;
     config.theme = &theme;
     Views views(processor, config);
 

@@ -73,13 +73,20 @@ struct Theme {
   /** Box of an Icon with an `svgPath` name; the path's 24 x 24 view box is scaled to it. */
   int32_t icon_size = 24;
 
-  /** Image box sizes per variant (basic catalog guide). */
+  /**
+   * Image sizes per variant, as the upstream renderers use them. `icon` and
+   * `avatar` are squares, `header` is this high at full width. The others
+   * show the picture at its own size, never wider than the space it has:
+   * `smallFeature` at most `image_small` wide, `largeFeature` at most
+   * `image_large` high. Until it loads, such an image is a placeholder
+   * `image_small` (smallFeature) or `image_medium` x 3/4 high.
+   */
   int32_t image_icon = 24;
   int32_t image_avatar = 40;
   int32_t image_small = 100;
   int32_t image_medium = 200;
-  int32_t image_large = 300;
-  int32_t image_header = 160;
+  int32_t image_large = 400;
+  int32_t image_header = 200;
 
   /** Light palette with the built-in fonts that are enabled in lv_conf. */
   static Theme light();

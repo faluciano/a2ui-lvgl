@@ -26,6 +26,7 @@
 #include "a2ui/surface_model.h"
 #include "a2ui_lvgl/component.h"
 #include "a2ui_lvgl/image_loader.h"
+#include "a2ui_lvgl/media_player.h"
 #include "a2ui_lvgl/theme.h"
 #include "lvgl.h"
 
@@ -63,6 +64,8 @@ struct Fallbacks {
 struct Services {
   /** Fetches images for Image (see image_loader.h). Not owned; must outlive the surface. */
   ImageLoader* image_loader = nullptr;
+  /** Plays Video and AudioPlayer URLs (see media_player.h). Not owned; must outlive the surface. */
+  MediaPlayer* media_player = nullptr;
   /**
    * A text input gained (true) or lost (false) focus: the place to show or
    * hide an on-screen lv_keyboard (lv_keyboard_set_textarea(kb, textarea)).
@@ -73,7 +76,11 @@ struct Services {
    * says: hand the text to a speech or announcement layer.
    */
   std::function<void(const std::string& text, bool assertive)> announce;
-  /** Maps an Icon name to a glyph string (UTF-8 for theme.icon); null/empty uses the built-in table. */
+  /**
+   * Maps an Icon name to a glyph string (UTF-8 for theme.icon), drawn in a
+   * label instead of the built-in Material path; null/empty keeps the path.
+   * a2ui_lvgl::basic_icon_glyph gives LV_SYMBOL_* glyphs.
+   */
   std::function<const char*(const std::string& name)> icon_glyph;
 };
 

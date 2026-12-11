@@ -9,6 +9,7 @@
 // wrapping in rows, svgPath icons, DateTimeInput ranges, Slider bounds).
 
 #include <cmath>
+#include <cstdlib>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -22,10 +23,13 @@
 #include "a2ui/message_processor.h"
 #include "a2ui/spec_documents.h"
 #include "a2ui_lvgl/a2ui_lvgl.h"
+#include "catalog/basic/icon_paths.h"
 #include "catalog/basic/iso8601.h"
+#include "catalog/basic/path_icon.h"
 #include "catalog/basic/svg_path.h"
 #include "lvgl.h"
 #include "lvgl_env.h"
+#include "test_images.h"
 
 namespace {
 
@@ -600,14 +604,17 @@ void test_svg_path_icon() {
   CHECK(lv_obj_get_width(a) == 24 && lv_obj_get_height(a) == 24);
   CHECK(f.find("a")->describe()["name"]["svgPath"].as_string() == "M12 2L22 22H2z");
   CHECK(f.find("b")->describe()["name"]["svgPath"].as_string() == "M4 4h16v16H4z");
-  CHECK(label_text_is(f.obj("c"), LV_SYMBOL_HOME));
+  // Catalog names are drawn from their Material path, like svgPath names.
+  CHECK(f.obj("c") != nullptr && !lv_obj_check_type(f.obj("c"), &lv_label_class));
+  CHECK(lv_obj_get_width(f.obj("c")) == 24 && f.find("c")->describe()["known"].as_bool());
   f.send(R"({"version":"1.0","updateDataModel":{"surfaceId":"s","path":"/p","value":"M2 2h4v4H2z"}})");
   CHECK(f.find("b")->describe()["name"]["svgPath"].as_string() == "M2 2h4v4H2z");
-  // A name switch swaps the object kind both ways; invalid data shows the fallback glyph.
+  // Switching between path and name keeps the object; invalid data shows help_outline.
   f.send(update(R"([{"id":"a","component":"Icon","name":"home"},
     {"id":"c","component":"Icon","name":{"svgPath":"nonsense"}}])").c_str());
-  CHECK(label_text_is(f.obj("a"), LV_SYMBOL_HOME));
-  CHECK(label_text_is(f.obj("c"), LV_SYMBOL_BULLET));
+  CHECK(f.find("a")->describe()["name"].as_string() == "home" && f.find("a")->describe()["known"].as_bool());
+  CHECK(!f.find("c")->describe()["known"].as_bool());
+  CHECK(lv_obj_get_width(f.obj("c")) == 24);
   CHECK(lv_obj_get_child_count(f.obj("root")) == 3);
 }
 
@@ -812,6 +819,482 @@ void test_slider_non_finite_bounds() {
   }
 }
 
+
+// --- Icon names ----------------------------------------------------------------------
+
+// Every name in the basic catalog's Icon enum is drawn from path data, masks
+// are shared across a surface, and icon_glyph still overrides with a glyph.
+void test_icon_catalog_names() {
+  const Json& names = (*a2ui::spec::parsed(a2ui::spec::Document::BasicCatalogV1))["components"]["Icon"]["properties"]
+                                                                                   ["name"]["oneOf"][size_t{0}]["enum"];
+  CHECK(names.size() == a2ui_lvgl::basic::icon_paths::catalog_icon_count());
+  std::string children, components;
+  for (size_t i = 0; i < names.size(); ++i) {
+    const std::string name = names[i].as_string();
+    const char* path = a2ui_lvgl::basic_icon_path(name);
+    std::vector<uint8_t> mask;
+    if (!path || !a2ui_lvgl::basic::render_svg_path(path, 24, &mask)) {
+      std::fprintf(stderr, "icon %s has no path\n", name.c_str());
+      CHECK(false);
+    }
+    children += (i ? ",\"" : "\"") + name + "\"";
+    components += R"(,{"id":")" + name + R"(","component":"Icon","name":")" + name + "\"}";
+  }
+  CHECK(a2ui_lvgl::basic_icon_path("noSuchIcon") == nullptr);
+  {
+    Fixture f;
+    f.send(kCreate);
+    // A name the catalog lacks can only arrive through a binding.
+    f.send(R"({"version":"1.0","updateDataModel":{"surfaceId":"s","path":"/unknown","value":"noSuchIcon"}})");
+    const a2ui::Status st = f.send(update(R"([{"id":"root","component":"Column","children":[)" + children +
+                  R"(,"s2","s3","x"]})" + components +
+                  R"(,{"id":"s2","component":"Icon","name":"star"},{"id":"s3","component":"Icon","name":"star"},
+                     {"id":"x","component":"Icon","name":{"@path":"/unknown"}}])")
+               .c_str());
+    if (!st.ok()) std::fprintf(stderr, "icon surface: %s\n", st.error().message.c_str());
+    CHECK(st.ok());
+    for (size_t i = 0; i < names.size(); ++i) {
+      CHECK(f.find(names[i].as_string().c_str())->describe()["known"].as_bool());
+    }
+    CHECK(!f.find("x")->describe()["known"].as_bool());
+    CHECK(f.find("x")->accessibility().label == "noSuchIcon");
+    // One mask per distinct path: the catalog's names plus help_outline.
+    CHECK(a2ui_lvgl::basic::icon_mask_cache_size(*f.view) == names.size() + 1);
+  }
+  a2ui_lvgl::SurfaceConfig cfg;
+  cfg.services.icon_glyph = [](const std::string& name) -> const char* {
+    return name == "home" ? LV_SYMBOL_HOME : nullptr;
+  };
+  Fixture f(std::move(cfg));
+  f.send(kCreate);
+  f.send(update(R"([{"id":"root","component":"Row","children":["a","b"]},
+    {"id":"a","component":"Icon","name":"home"},{"id":"b","component":"Icon","name":"star"}])").c_str());
+  CHECK(label_text_is(f.obj("a"), LV_SYMBOL_HOME));
+  CHECK(!lv_obj_check_type(f.obj("b"), &lv_label_class));
+  // Back from a glyph to a path, in place.
+  f.send(update(R"([{"id":"a","component":"Icon","name":"star"}])").c_str());
+  CHECK(!lv_obj_check_type(f.obj("a"), &lv_label_class) && lv_obj_get_width(f.obj("a")) == 24);
+  CHECK(lv_obj_get_child_count(f.obj("root")) == 2);
+}
+
+// --- Images ----------------------------------------------------------------------------
+
+
+/** Delivers its image on demand, or fails URLs containing "bad". */
+class ScriptedLoader : public a2ui_lvgl::ImageLoader {
+ public:
+  std::shared_ptr<void> load(const a2ui_lvgl::ImageRequest& request, a2ui_lvgl::ImageDone done) override {
+    last = request;
+    ++count;
+    if (request.url.find("bad") != std::string::npos) {
+      done(nullptr);
+    } else {
+      done(&FakeLoader::image());
+    }
+    auto handle = std::make_shared<int>(0);
+    live = handle;
+    return handle;
+  }
+  a2ui_lvgl::ImageRequest last;
+  int count = 0;
+  std::weak_ptr<int> live;
+};
+
+/** Whether pixel (x, y) of a decoded image (lv_image_dsc_t) is close to `want`. */
+bool image_pixel_is(const void* src, int x, int y, test_images::Rgb want) {
+  if (src == nullptr) return false;
+  const auto* dsc = static_cast<const lv_image_dsc_t*>(src);
+  const uint8_t* row = dsc->data + static_cast<size_t>(y) * dsc->header.stride;
+  int r, g, b;
+  switch (dsc->header.cf) {
+    case LV_COLOR_FORMAT_ARGB8888:
+    case LV_COLOR_FORMAT_XRGB8888:
+      b = row[x * 4], g = row[x * 4 + 1], r = row[x * 4 + 2];
+      break;
+    case LV_COLOR_FORMAT_RGB888:
+      b = row[x * 3], g = row[x * 3 + 1], r = row[x * 3 + 2];
+      break;
+    case LV_COLOR_FORMAT_RGB565: {
+      uint16_t px;
+      std::memcpy(&px, row + x * 2, 2);
+      r = (px >> 11) << 3, g = ((px >> 5) & 0x3F) << 2, b = (px & 0x1F) << 3;
+      break;
+    }
+    default:
+      std::fprintf(stderr, "image_pixel_is: colour format %d\n", static_cast<int>(dsc->header.cf));
+      return false;
+  }
+  return std::abs(r - want.r) < 24 && std::abs(g - want.g) < 24 && std::abs(b - want.b) < 24;
+}
+
+void test_data_url_loader() {
+  using a2ui_lvgl::detail::decode_data_url;
+  std::string type, bytes;
+  CHECK(decode_data_url("data:text/plain;base64,SGVsbG8=", 100, &type, &bytes) && type == "text/plain" &&
+        bytes == "Hello");
+  CHECK(decode_data_url("DATA:;BASE64,SGVs\nbG8", 100, &type, &bytes) && bytes == "Hello");
+  CHECK(decode_data_url("data:,a%20b", 100, &type, &bytes) && bytes == "a b" && type.empty());
+  CHECK(decode_data_url("data:;base64,SGVsbG8%3D", 100, &type, &bytes) && bytes == "Hello");
+  CHECK(!decode_data_url("data:;base64,SGVsbG8=", 3, &type, &bytes));  // Too large.
+  CHECK(!decode_data_url("data:;base64,S*Vs", 100, &type, &bytes));
+  CHECK(!decode_data_url("data:,bad%2", 100, &type, &bytes));
+  CHECK(!decode_data_url("data:nocomma", 100, &type, &bytes));
+  CHECK(!decode_data_url("https://x/y.png", 100, &type, &bytes));
+
+  // An LVGL image binary: header, then 2 x 1 RGB565 pixels.
+  lv_image_header_t h{};
+  h.magic = LV_IMAGE_HEADER_MAGIC;
+  h.cf = LV_COLOR_FORMAT_RGB565;
+  h.w = 2;
+  h.h = 1;
+  h.stride = 4;
+  std::string bin(reinterpret_cast<const char*>(&h), sizeof(h));
+  bin += std::string("\x00\xF8\xE0\x07", 4);
+  std::string bin_url = "data:image/x-lvgl,";
+  for (unsigned char c : bin) {
+    char hex[4];
+    std::snprintf(hex, sizeof(hex), "%%%02X", c);
+    bin_url += hex;
+  }
+
+  ScriptedLoader next;
+  a2ui_lvgl::DataUrlImageLoader loader(&next);
+  const struct {
+    std::string url;
+    bool ok;
+    uint32_t w, h;
+  } cases[] = {{test_images::kPixels4x2Png, true, 4, 2},
+               {test_images::kPixels4x2Bmp, false, 0, 0},  // LVGL has no in-memory BMP decoder.
+               {test_images::kPixels16x8Jpeg, true, 16, 8},
+               {bin_url, true, 2, 1},
+               {"data:image/png;base64,iVBORw0KGgo=", false, 0, 0},  // A PNG signature and nothing else.
+               {"data:image/png;base64,AAAA", false, 0, 0},          // Not an image at all.
+               {"data:image/png;base64,***", false, 0, 0}};
+  for (const auto& c : cases) {
+    const void* got = reinterpret_cast<const void*>(1);
+    a2ui_lvgl::ImageRequest req;
+    req.url = c.url;
+    std::shared_ptr<void> handle = loader.load(req, [&got](const void* src) { got = src; });
+    if ((got != nullptr) != c.ok) std::fprintf(stderr, "data url case %.40s: got %p\n", c.url.c_str(), got);
+    CHECK((got != nullptr) == c.ok);
+    if (c.ok && got) {
+      lv_image_header_t info;
+      CHECK(lv_image_decoder_get_info(got, &info) == LV_RESULT_OK);
+      CHECK(info.w == c.w && info.h == c.h);
+      CHECK(handle != nullptr);  // Keeps the bytes alive.
+    }
+  }
+  // The decoded pixels are the pictures' own (test/images/README.md).
+  {
+    const void* png = nullptr;
+    a2ui_lvgl::ImageRequest r;
+    r.url = test_images::kPixels4x2Png;
+    std::shared_ptr<void> keep = loader.load(r, [&png](const void* src) { png = src; });
+    for (int y = 0; y < 2; ++y) {
+      for (int x = 0; x < 4; ++x) CHECK(image_pixel_is(png, x, y, test_images::kPixels4x2[y][x]));
+    }
+    const void* jpg = nullptr;
+    r.url = test_images::kPixels16x8Jpeg;
+    std::shared_ptr<void> keep_jpg = loader.load(r, [&jpg](const void* src) { jpg = src; });
+    CHECK(image_pixel_is(jpg, 3, 4, test_images::kJpegLeft));
+    CHECK(image_pixel_is(jpg, 12, 4, test_images::kJpegRight));
+  }
+  // Other URLs go to the next loader.
+  a2ui_lvgl::ImageRequest req;
+  req.url = "https://example.com/a.png";
+  const void* got = nullptr;
+  std::shared_ptr<void> handle = loader.load(req, [&got](const void* src) { got = src; });
+  CHECK(next.count == 1 && got == &FakeLoader::image());
+  a2ui_lvgl::DataUrlImageLoader alone;
+  got = reinterpret_cast<const void*>(1);
+  handle = alone.load(req, [&got](const void* src) { got = src; });
+  CHECK(got == nullptr);
+}
+
+uint16_t pixel_at(const lvgl_env::Display& d, int32_t x, int32_t y) {
+  uint16_t px;
+  std::memcpy(&px, d.pixels.data() + static_cast<size_t>(y) * d.stride + static_cast<size_t>(x) * 2, 2);
+  return px;
+}
+
+bool is_rgb565(uint16_t px, test_images::Rgb c) {
+  const int pr = (px >> 11) << 3, pg = ((px >> 5) & 0x3F) << 2, pb = (px & 0x1F) << 3;
+  return std::abs(pr - c.r) < 24 && std::abs(pg - c.g) < 24 && std::abs(pb - c.b) < 24;
+}
+
+// Image states, the request shape, and each `fit` drawn on a real frame
+// buffer from the decoded 20 x 10 fit chart (test/images/fit-chart-20x10.png).
+void test_image_fit_and_states() {
+  ScriptedLoader scripted;
+  {
+    a2ui_lvgl::SurfaceConfig cfg;
+    cfg.services.image_loader = &scripted;
+    Fixture f(std::move(cfg));
+    f.send(kCreate);
+    f.send(update(R"j([{"id":"root","component":"Column","children":["ok","bad","rejected","av"]},
+      {"id":"ok","component":"Image","url":"https://x/ok.png","variant":"smallFeature","fit":"cover"},
+      {"id":"bad","component":"Image","url":"https://x/bad.png"},
+      {"id":"rejected","component":"Image","url":"javascript:alert(1)"},
+      {"id":"av","component":"Image","url":"https://x/a.png","variant":"avatar"}])j").c_str());
+    CHECK(f.find("ok")->describe()["state"].as_string() == "loaded");
+    CHECK(f.find("ok")->describe()["fit"].as_string() == "cover");
+    CHECK(f.find("bad")->describe()["state"].as_string() == "failed");
+    CHECK(f.find("rejected")->describe()["state"].as_string() == "failed");
+    CHECK(scripted.count == 3);  // The rejected URL is never requested.
+    CHECK(scripted.last.width == 40 && scripted.last.height == 40 && scripted.last.variant == "avatar");
+    CHECK(lv_obj_get_style_radius(f.obj("av"), LV_PART_MAIN) == LV_RADIUS_CIRCLE);
+    // A loaded image drops the placeholder fill; the mark is hidden.
+    CHECK(lv_obj_get_style_bg_opa(f.obj("ok"), LV_PART_MAIN) == LV_OPA_TRANSP);
+    CHECK(lv_obj_get_style_bg_opa(f.obj("bad"), LV_PART_MAIN) == LV_OPA_COVER);
+    // Clearing the URL drops the request and returns to the empty placeholder.
+    std::weak_ptr<int> before = scripted.live;
+    f.send(update(R"([{"id":"av","component":"Image","url":"","variant":"avatar"}])").c_str());
+    CHECK(before.expired());
+    CHECK(f.find("av")->describe()["state"].as_string() == "empty");
+  }
+  {
+    // Without a loader a valid URL stays an empty placeholder.
+    Fixture f;
+    f.send(kCreate);
+    f.send(update(R"([{"id":"root","component":"Image","url":"https://x/a.png"}])").c_str());
+    CHECK(f.find("root")->describe()["state"].as_string() == "empty");
+  }
+
+  // Sizes and fit, on a 480 x 640 frame buffer, with the 20 x 10 fit chart.
+  lv_display_t* previous = lv_display_get_default();
+  lvgl_env::Display disp;
+  lvgl_env::create_display(&disp, 480, 640, LV_COLOR_FORMAT_RGB565, true);
+  {
+    // Every variant but icon, avatar and header shows the picture at its own
+    // size, within the variant's limit (upstream: max-width 100 px for
+    // smallFeature, max-height 400 px for largeFeature; here shrunk by the theme).
+    a2ui_lvgl::Theme theme = a2ui_lvgl::Theme::light();
+    theme.image_small = 10;
+    theme.image_large = 4;
+    a2ui_lvgl::DataUrlImageLoader loader;
+    a2ui_lvgl::SurfaceConfig cfg;
+    cfg.services.image_loader = &loader;
+    cfg.theme = &theme;
+    Fixture f(std::move(cfg));
+    f.send(kCreate);
+    const std::string url = test_images::kFitChart20x10;
+    f.send(update(R"([{"id":"root","component":"Column","children":["plain","medium","small","large","icon"]},
+      {"id":"plain","component":"Image","url":")" + url + R"("},
+      {"id":"medium","component":"Image","variant":"mediumFeature","url":")" + url + R"("},
+      {"id":"small","component":"Image","variant":"smallFeature","url":")" + url + R"("},
+      {"id":"large","component":"Image","variant":"largeFeature","url":")" + url + R"("},
+      {"id":"icon","component":"Image","variant":"icon","url":")" + url + R"("}])")
+               .c_str());
+    lvgl_env::refresh();
+    auto size_is = [&f](const char* id, int32_t w, int32_t h) {
+      const bool ok = lv_obj_get_width(f.obj(id)) == w && lv_obj_get_height(f.obj(id)) == h;
+      if (!ok) std::fprintf(stderr, "%s: %d x %d\n", id, lv_obj_get_width(f.obj(id)), lv_obj_get_height(f.obj(id)));
+      return ok;
+    };
+    CHECK(size_is("plain", 20, 10));
+    CHECK(size_is("medium", 20, 10));
+    CHECK(size_is("small", 10, 5));  // At most image_small wide.
+    CHECK(size_is("large", 8, 4));   // At most image_large high.
+    CHECK(size_is("icon", 24, 24));  // Fixed, whatever the picture.
+    CHECK(f.find("plain")->describe()["naturalWidth"].as_number() == 20);
+    // Clearing the URL brings back the placeholder box.
+    f.send(update(R"([{"id":"small","component":"Image","variant":"smallFeature","url":""}])").c_str());
+    lvgl_env::refresh();
+    CHECK(size_is("small", 10, 10));
+  }
+  {
+    // Fit inside a fixed box: header variants, full width and 200 px high.
+    a2ui_lvgl::DataUrlImageLoader loader;
+    a2ui_lvgl::SurfaceConfig cfg;
+    cfg.services.image_loader = &loader;
+    Fixture f(std::move(cfg));
+    f.send(kCreate);
+    const std::string url = test_images::kFitChart20x10;
+    f.send(update(R"([{"id":"root","component":"Column","children":["fill","contain","none"]},
+      {"id":"fill","component":"Image","variant":"header","fit":"fill","url":")" + url + R"("},
+      {"id":"contain","component":"Image","variant":"header","fit":"contain","url":")" + url + R"("},
+      {"id":"none","component":"Image","variant":"header","fit":"none","url":")" + url + R"("}])")
+               .c_str());
+    lvgl_env::refresh();
+    CHECK(f.find("fill")->describe()["state"].as_string() == "loaded");
+    lv_area_t a;
+    lv_obj_get_coords(f.obj("fill"), &a);
+    CHECK(lv_area_get_height(&a) == 200 && lv_area_get_width(&a) > 400);
+    const int32_t cx = (a.x1 + a.x2 + 1) / 2, cy = (a.y1 + a.y2 + 1) / 2;
+    // fill: stretched over the whole box. (LVGL's scaler leaves out the last
+    // half source pixel at the bottom and right, so sample inside.)
+    CHECK(is_rgb565(pixel_at(disp, a.x1 + 10, a.y1 + 10), test_images::kChartTopLeft));
+    CHECK(is_rgb565(pixel_at(disp, a.x2 - 30, a.y2 - 30), test_images::kChartBottomRight));
+    // contain: 400 x 200 in the middle; the bands at the sides show the background.
+    lv_obj_get_coords(f.obj("contain"), &a);
+    const int32_t cy2 = (a.y1 + a.y2 + 1) / 2;
+    CHECK(is_rgb565(pixel_at(disp, cx - 190, a.y1 + 10), test_images::kChartTopLeft));
+    CHECK(is_rgb565(pixel_at(disp, cx + 170, a.y2 - 30), test_images::kChartBottomRight));
+    CHECK(!is_rgb565(pixel_at(disp, a.x1 + 3, a.y1 + 10), test_images::kChartTopLeft));
+    CHECK(is_rgb565(pixel_at(disp, cx, cy2), test_images::kChartCircle));
+    // none: 20 x 10 at the centre, nothing elsewhere.
+    lv_obj_get_coords(f.obj("none"), &a);
+    const int32_t cy3 = (a.y1 + a.y2 + 1) / 2;
+    CHECK(is_rgb565(pixel_at(disp, cx - 5, cy3 - 3), test_images::kChartTopLeft));
+    CHECK(is_rgb565(pixel_at(disp, cx + 5, cy3 + 2), test_images::kChartBottomRight));
+    CHECK(is_rgb565(pixel_at(disp, cx, cy3), test_images::kChartCircle));  // The circle, at native size.
+    CHECK(!is_rgb565(pixel_at(disp, a.x1 + 10, a.y1 + 10), test_images::kChartTopLeft));
+    (void)cy;
+  }
+  lvgl_env::run(2);
+  lv_display_delete(disp.display);
+  lv_display_set_default(previous);
+}
+
+// --- Video and AudioPlayer --------------------------------------------------------------
+
+class FakeSession : public a2ui_lvgl::MediaSession {
+ public:
+  explicit FakeSession(int* alive) : alive_(alive) { ++*alive_; }
+  ~FakeSession() override { --*alive_; }
+  void play() override { calls.push_back("play"); }
+  void pause() override { calls.push_back("pause"); }
+  void seek(uint32_t ms) override { calls.push_back("seek " + std::to_string(ms)); }
+  bool can_seek() const override { return seekable; }
+  std::vector<std::string> calls;
+  bool seekable = true;
+  a2ui_lvgl::MediaStateListener report;
+
+ private:
+  int* alive_;
+};
+
+class FakePlayer : public a2ui_lvgl::MediaPlayer {
+ public:
+  a2ui::Ref<a2ui_lvgl::MediaSession> open(const a2ui_lvgl::MediaRequest& request,
+                                                a2ui_lvgl::MediaStateListener on_state) override {
+    requests.push_back(request);
+    if (request.url.find("unplayable") != std::string::npos) return nullptr;
+    auto s = std::make_shared<FakeSession>(&alive);
+    s->report = on_state;
+    a2ui_lvgl::MediaState ready;
+    ready.status = a2ui_lvgl::MediaStatus::Ready;
+    ready.duration_ms = 60000;
+    on_state(ready);  // Synchronously, before open() returns.
+    last = s;
+    return s;
+  }
+  std::vector<a2ui_lvgl::MediaRequest> requests;
+  std::weak_ptr<FakeSession> last;
+  int alive = 0;
+};
+
+void test_video_and_audio() {
+  ScriptedLoader posters;
+  {
+    // No player: the frame shows the poster and the play button is disabled.
+    a2ui_lvgl::SurfaceConfig cfg;
+    cfg.services.image_loader = &posters;
+    Fixture f(std::move(cfg));
+    f.send(kCreate);
+    f.send(update(R"([{"id":"root","component":"Column","children":["v","nv","a"]},
+      {"id":"v","component":"Video","url":"https://x/v.mp4","posterUrl":"https://x/p.png"},
+      {"id":"nv","component":"Video","url":"https://x/v.mp4"},
+      {"id":"a","component":"AudioPlayer","url":"https://x/a.mp3","description":"Episode 12"}])").c_str());
+    Json v = f.find("v")->describe();
+    CHECK(v["status"].as_string() == "unavailable" && !v["playEnabled"].as_bool());
+    CHECK(v["poster"].as_string() == "loaded" && v["showing"].as_string() == "poster");
+    CHECK(posters.last.fit == "cover" && posters.last.url == "https://x/p.png");
+    CHECK(f.find("nv")->describe()["showing"].as_string() == "placeholder");
+    CHECK(!f.find("v")->simulate_gesture());
+    // 16:9 frame the width of the column.
+    CHECK(f.obj("v") != nullptr);
+    lv_obj_t* frame = lv_obj_get_child(f.obj("v"), 0);
+    CHECK(lv_obj_get_height(frame) == lv_obj_get_width(frame) * 9 / 16);
+    CHECK(f.find("v")->accessibility().role == "video");
+    Json a = f.find("a")->describe();
+    CHECK(a["description"].as_string() == "Episode 12" && !a["playEnabled"].as_bool());
+    CHECK(f.find("a")->accessibility().role == "audio" && f.find("a")->accessibility().label == "Episode 12");
+  }
+
+  FakePlayer player;
+  {
+    a2ui_lvgl::SurfaceConfig cfg;
+    cfg.services.image_loader = &posters;
+    cfg.services.media_player = &player;
+    Fixture f(std::move(cfg));
+    f.send(kCreate);
+    f.send(update(R"([{"id":"root","component":"Column","children":["v","a","bad","none"]},
+      {"id":"v","component":"Video","url":"https://x/v.mp4","posterUrl":"https://x/p.png"},
+      {"id":"a","component":"AudioPlayer","url":"https://x/a.mp3"},
+      {"id":"bad","component":"AudioPlayer","url":"ftp://x/a.mp3"},
+      {"id":"none","component":"AudioPlayer","url":"https://x/unplayable.mp3"}])").c_str());
+    CHECK(player.requests.size() == 3);  // Not the rejected ftp: URL.
+    CHECK(player.requests[0].video && !player.requests[1].video);
+    CHECK(player.alive == 2);
+    Json v = f.find("v")->describe();
+    CHECK(v["status"].as_string() == "ready" && v["playEnabled"].as_bool());
+    CHECK(v["time"].as_string() == "0:00 / 1:00");
+    CHECK(f.find("bad")->describe()["status"].as_string() == "failed");
+    CHECK(f.find("none")->describe()["status"].as_string() == "failed");
+    CHECK(!f.find("bad")->describe()["playEnabled"].as_bool());
+
+    // The audio session (the last one opened) through a full cycle.
+    std::shared_ptr<FakeSession> session = player.last.lock();
+    CHECK(session != nullptr);
+    CHECK(f.find("a")->simulate_gesture());
+    CHECK(session->calls.size() == 1 && session->calls[0] == "play");
+    a2ui_lvgl::MediaState st;
+    st.status = a2ui_lvgl::MediaStatus::Playing;
+    st.position_ms = 5000;
+    st.duration_ms = 60000;
+    session->report(st);
+    Json a = f.find("a")->describe();
+    CHECK(a["status"].as_string() == "playing" && a["time"].as_string() == "0:05 / 1:00");
+    CHECK(f.find("a")->simulate_gesture());
+    CHECK(session->calls.back() == "pause");
+    CHECK(f.find("a")->simulate_input(Json(30000)));
+    CHECK(session->calls.back() == "seek 30000");
+    session->seekable = false;
+    CHECK(!f.find("a")->simulate_input(Json(1000)));
+    // Ended: play starts over (seek 0 when the session can seek).
+    session->seekable = true;
+    st.status = a2ui_lvgl::MediaStatus::Ended;
+    st.position_ms = 60000;
+    session->report(st);
+    CHECK(f.find("a")->simulate_gesture());
+    CHECK(session->calls[session->calls.size() - 2] == "seek 0" && session->calls.back() == "play");
+    st.status = a2ui_lvgl::MediaStatus::Failed;
+    session->report(st);
+    CHECK(f.find("a")->describe()["status"].as_string() == "failed");
+    CHECK(!f.find("a")->describe()["playEnabled"].as_bool());
+
+    // A URL change drops the old session; a report from it afterwards is ignored.
+    auto old_report = session->report;
+    f.send(update(R"([{"id":"a","component":"AudioPlayer","url":"https://x/b.mp3"}])").c_str());
+    session.reset();
+    CHECK(player.alive == 2);
+    st.status = a2ui_lvgl::MediaStatus::Playing;
+    old_report(st);
+    CHECK(f.find("a")->describe()["status"].as_string() == "ready");
+
+    // Video frames replace the poster while the session provides them.
+    f.send(update(R"([{"id":"v","component":"Video","url":"https://x/w.mp4","posterUrl":"https://x/p.png"}])").c_str());
+    std::shared_ptr<FakeSession> vs = player.last.lock();
+    CHECK(vs != nullptr && player.requests.back().url == "https://x/w.mp4");
+    CHECK(player.requests.back().width > 0 && player.requests.back().height > 0);
+    st.status = a2ui_lvgl::MediaStatus::Playing;
+    st.position_ms = 1000;
+    st.frame = &FakeLoader::image();
+    vs->report(st);
+    CHECK(f.find("v")->describe()["showing"].as_string() == "frame");
+    st.frame = nullptr;
+    vs->report(st);
+    CHECK(f.find("v")->describe()["showing"].as_string() == "poster");
+    st.status = a2ui_lvgl::MediaStatus::Failed;
+    vs->report(st);
+    CHECK(f.find("v")->describe()["showing"].as_string() == "failed");
+    vs.reset();
+  }
+  // Unmounting drops every session.
+  CHECK(player.alive == 0);
+}
+
 int main() {
   lvgl_env::init();
   {
@@ -835,6 +1318,10 @@ int main() {
     test_theme_emphasis_fonts();
     test_missing_glyphs_and_fallback();
     test_slider_non_finite_bounds();
+    test_icon_catalog_names();
+    test_data_url_loader();
+    test_image_fit_and_states();
+    test_video_and_audio();
     lvgl_env::run(2);
     CHECK(lv_obj_get_child_count(lv_screen_active()) == 0);
     lv_display_delete(disp.display);

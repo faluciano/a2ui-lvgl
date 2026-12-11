@@ -1,0 +1,240 @@
+{
+ "name": "Image fit and variants",
+ "description": "Adapter render fixture, written by tools/gen_test_images.py: each Image fit of the fit chart (test/images/fit-chart.png) in a fixed box, the size of each variant, and the failed mark.",
+ "messages": [
+  {
+   "version": "1.0",
+   "createSurface": {
+    "surfaceId": "media-images",
+    "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
+   }
+  },
+  {
+   "version": "1.0",
+   "updateComponents": {
+    "surfaceId": "media-images",
+    "components": [
+     {
+      "id": "root",
+      "component": "Column",
+      "children": [
+       "t1",
+       "fits",
+       "fits2",
+       "t2",
+       "vars",
+       "t3",
+       "states"
+      ]
+     },
+     {
+      "id": "t1",
+      "component": "Text",
+      "text": "fit: the 320 x 160 fit chart in a fixed box (header variant, 200 px high)",
+      "variant": "caption"
+     },
+     {
+      "id": "fits",
+      "component": "Row",
+      "children": [
+       "c_fill",
+       "c_contain",
+       "c_cover"
+      ]
+     },
+     {
+      "id": "fits2",
+      "component": "Row",
+      "children": [
+       "c_none",
+       "c_scaleDown",
+       "c_gap"
+      ]
+     },
+     {
+      "id": "c_fill",
+      "component": "Column",
+      "weight": 1,
+      "align": "center",
+      "children": [
+       "i_fill",
+       "l_fill"
+      ]
+     },
+     {
+      "id": "i_fill",
+      "component": "Image",
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAACgCAIAAADywSLLAAADLUlEQVR42u3drVICURiA4YND4iLYSiabzGSCyWD2EgxehNnsdRBIBpPBsp1sNjjjMAsuKyycn32epDOOskdfv7NHBkef83mgXIuHqUUo2JUlAAEDAgYEDAIGBAwIGBAwCBgQMCBgEDAgYEDAgIBBwICAAQEDAgYBAwIGBAwCBgQMCBgQMAgYEDAgYEDAIGAglpH/D1yMm82m40dOnnzTBUw+xepZwJTWrZIFTELd1nXd8VNVVaVkARM53e7FHtezjAVM/+n21W3HkmUsYFJPV8YC5lzpXqbbLiXLWMD8o95Y6bZkrOHgmVjkUu/uw/h6fPOdMoHJIF2j2ASmkHqNYhOYA/Umm27LKDaHTWD15lRv46GawwJWb071aljA5F2vhgWs3rzr1bCA1Zt3vRoWsHpLoGEBD04x9RZ5OQKmbfwW+eP+e1GGsIC9Dk7eNCxgt75uhhGwe0UXKGBsnm2kBWz81i4TATt5diKNgEHAGL+GsIABATt8Do6jBYxTWRcuYEDAjq8cZSFgEDAgYPtnu2gEDAK2BCBgQMCAgIMTrOAcS8CAgAEBAwIGAQMCBk4yXsyerUKfVktr0GI9/bAIJjAgYBAwIGBAwCBgQMBDNLl+/Xmjqiqr0ViK95eJ1RAwIGAQMCBgQMDBOVZwgiVgQMCAgO2i7Z8RMAiYE6aQC0fA+e2isX8WMCBgR1mOrwQMCNgQNn4RsFNZlylgHEcHh88CZuDTyfgVcOFDuOAf8e1LM34FbCNt84yAnUg7eRYw7hXd+grYEC7wZtitr4A1rF4ErGH1ChgNq1fAlNywegVMrg2rV8DsbzjxjBuPUL0CpvkkrWQbbjww9aZgNLtdW4VEfK2W2+/WdS1dTGCjWL0CJlLDETPe/erqtYXmmO30JTfVe39lSFfApJ6xdAXMhTLuseS/dunSFTBnz/iIng/eV0tXwEQrOXgljcEYW4KQ7Ul1XyXrVsDE/5tT954VK2DyeN289f2dlQmeyAEIGBAwIGAQMCBgQMAgYEDAgIABAYOAAQEDAgYBAwIGBAwIGAQMCBgQMCBgEDAgYEDAIGBAwICAAQGDgAEBA737Buygd5D5vR2oAAAAAElFTkSuQmCC",
+      "variant": "header",
+      "fit": "fill"
+     },
+     {
+      "id": "l_fill",
+      "component": "Text",
+      "text": "fill",
+      "variant": "caption"
+     },
+     {
+      "id": "c_contain",
+      "component": "Column",
+      "weight": 1,
+      "align": "center",
+      "children": [
+       "i_contain",
+       "l_contain"
+      ]
+     },
+     {
+      "id": "i_contain",
+      "component": "Image",
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAACgCAIAAADywSLLAAADLUlEQVR42u3drVICURiA4YND4iLYSiabzGSCyWD2EgxehNnsdRBIBpPBsp1sNjjjMAsuKyycn32epDOOskdfv7NHBkef83mgXIuHqUUo2JUlAAEDAgYEDAIGBAwIGBAwCBgQMCBgEDAgYEDAgIBBwICAAQEDAgYBAwIGBAwCBgQMCBgQMAgYEDAgYEDAIGAglpH/D1yMm82m40dOnnzTBUw+xepZwJTWrZIFTELd1nXd8VNVVaVkARM53e7FHtezjAVM/+n21W3HkmUsYFJPV8YC5lzpXqbbLiXLWMD8o95Y6bZkrOHgmVjkUu/uw/h6fPOdMoHJIF2j2ASmkHqNYhOYA/Umm27LKDaHTWD15lRv46GawwJWb071aljA5F2vhgWs3rzr1bCA1Zt3vRoWsHpLoGEBD04x9RZ5OQKmbfwW+eP+e1GGsIC9Dk7eNCxgt75uhhGwe0UXKGBsnm2kBWz81i4TATt5diKNgEHAGL+GsIABATt8Do6jBYxTWRcuYEDAjq8cZSFgEDAgYPtnu2gEDAK2BCBgQMCAgIMTrOAcS8CAgAEBAwIGAQMCBk4yXsyerUKfVktr0GI9/bAIJjAgYBAwIGBAwCBgQMBDNLl+/Xmjqiqr0ViK95eJ1RAwIGAQMCBgQMDBOVZwgiVgQMCAgO2i7Z8RMAiYE6aQC0fA+e2isX8WMCBgR1mOrwQMCNgQNn4RsFNZlylgHEcHh88CZuDTyfgVcOFDuOAf8e1LM34FbCNt84yAnUg7eRYw7hXd+grYEC7wZtitr4A1rF4ErGH1ChgNq1fAlNywegVMrg2rV8DsbzjxjBuPUL0CpvkkrWQbbjww9aZgNLtdW4VEfK2W2+/WdS1dTGCjWL0CJlLDETPe/erqtYXmmO30JTfVe39lSFfApJ6xdAXMhTLuseS/dunSFTBnz/iIng/eV0tXwEQrOXgljcEYW4KQ7Ul1XyXrVsDE/5tT954VK2DyeN289f2dlQmeyAEIGBAwIGAQMCBgQMAgYEDAgIABAYOAAQEDAgYBAwIGBAwIGAQMCBgQMCBgEDAgYEDAIGBAwICAAQGDgAEBA737Buygd5D5vR2oAAAAAElFTkSuQmCC",
+      "variant": "header",
+      "fit": "contain"
+     },
+     {
+      "id": "l_contain",
+      "component": "Text",
+      "text": "contain",
+      "variant": "caption"
+     },
+     {
+      "id": "c_cover",
+      "component": "Column",
+      "weight": 1,
+      "align": "center",
+      "children": [
+       "i_cover",
+       "l_cover"
+      ]
+     },
+     {
+      "id": "i_cover",
+      "component": "Image",
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAACgCAIAAADywSLLAAADLUlEQVR42u3drVICURiA4YND4iLYSiabzGSCyWD2EgxehNnsdRBIBpPBsp1sNjjjMAsuKyycn32epDOOskdfv7NHBkef83mgXIuHqUUo2JUlAAEDAgYEDAIGBAwIGBAwCBgQMCBgEDAgYEDAgIBBwICAAQEDAgYBAwIGBAwCBgQMCBgQMAgYEDAgYEDAIGAglpH/D1yMm82m40dOnnzTBUw+xepZwJTWrZIFTELd1nXd8VNVVaVkARM53e7FHtezjAVM/+n21W3HkmUsYFJPV8YC5lzpXqbbLiXLWMD8o95Y6bZkrOHgmVjkUu/uw/h6fPOdMoHJIF2j2ASmkHqNYhOYA/Umm27LKDaHTWD15lRv46GawwJWb071aljA5F2vhgWs3rzr1bCA1Zt3vRoWsHpLoGEBD04x9RZ5OQKmbfwW+eP+e1GGsIC9Dk7eNCxgt75uhhGwe0UXKGBsnm2kBWz81i4TATt5diKNgEHAGL+GsIABATt8Do6jBYxTWRcuYEDAjq8cZSFgEDAgYPtnu2gEDAK2BCBgQMCAgIMTrOAcS8CAgAEBAwIGAQMCBk4yXsyerUKfVktr0GI9/bAIJjAgYBAwIGBAwCBgQMBDNLl+/Xmjqiqr0ViK95eJ1RAwIGAQMCBgQMDBOVZwgiVgQMCAgO2i7Z8RMAiYE6aQC0fA+e2isX8WMCBgR1mOrwQMCNgQNn4RsFNZlylgHEcHh88CZuDTyfgVcOFDuOAf8e1LM34FbCNt84yAnUg7eRYw7hXd+grYEC7wZtitr4A1rF4ErGH1ChgNq1fAlNywegVMrg2rV8DsbzjxjBuPUL0CpvkkrWQbbjww9aZgNLtdW4VEfK2W2+/WdS1dTGCjWL0CJlLDETPe/erqtYXmmO30JTfVe39lSFfApJ6xdAXMhTLuseS/dunSFTBnz/iIng/eV0tXwEQrOXgljcEYW4KQ7Ul1XyXrVsDE/5tT954VK2DyeN289f2dlQmeyAEIGBAwIGAQMCBgQMAgYEDAgIABAYOAAQEDAgYBAwIGBAwIGAQMCBgQMCBgEDAgYEDAIGBAwICAAQGDgAEBA737Buygd5D5vR2oAAAAAElFTkSuQmCC",
+      "variant": "header",
+      "fit": "cover"
+     },
+     {
+      "id": "l_cover",
+      "component": "Text",
+      "text": "cover",
+      "variant": "caption"
+     },
+     {
+      "id": "c_none",
+      "component": "Column",
+      "weight": 1,
+      "align": "center",
+      "children": [
+       "i_none",
+       "l_none"
+      ]
+     },
+     {
+      "id": "i_none",
+      "component": "Image",
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAACgCAIAAADywSLLAAADLUlEQVR42u3drVICURiA4YND4iLYSiabzGSCyWD2EgxehNnsdRBIBpPBsp1sNjjjMAsuKyycn32epDOOskdfv7NHBkef83mgXIuHqUUo2JUlAAEDAgYEDAIGBAwIGBAwCBgQMCBgEDAgYEDAgIBBwICAAQEDAgYBAwIGBAwCBgQMCBgQMAgYEDAgYEDAIGAglpH/D1yMm82m40dOnnzTBUw+xepZwJTWrZIFTELd1nXd8VNVVaVkARM53e7FHtezjAVM/+n21W3HkmUsYFJPV8YC5lzpXqbbLiXLWMD8o95Y6bZkrOHgmVjkUu/uw/h6fPOdMoHJIF2j2ASmkHqNYhOYA/Umm27LKDaHTWD15lRv46GawwJWb071aljA5F2vhgWs3rzr1bCA1Zt3vRoWsHpLoGEBD04x9RZ5OQKmbfwW+eP+e1GGsIC9Dk7eNCxgt75uhhGwe0UXKGBsnm2kBWz81i4TATt5diKNgEHAGL+GsIABATt8Do6jBYxTWRcuYEDAjq8cZSFgEDAgYPtnu2gEDAK2BCBgQMCAgIMTrOAcS8CAgAEBAwIGAQMCBk4yXsyerUKfVktr0GI9/bAIJjAgYBAwIGBAwCBgQMBDNLl+/Xmjqiqr0ViK95eJ1RAwIGAQMCBgQMDBOVZwgiVgQMCAgO2i7Z8RMAiYE6aQC0fA+e2isX8WMCBgR1mOrwQMCNgQNn4RsFNZlylgHEcHh88CZuDTyfgVcOFDuOAf8e1LM34FbCNt84yAnUg7eRYw7hXd+grYEC7wZtitr4A1rF4ErGH1ChgNq1fAlNywegVMrg2rV8DsbzjxjBuPUL0CpvkkrWQbbjww9aZgNLtdW4VEfK2W2+/WdS1dTGCjWL0CJlLDETPe/erqtYXmmO30JTfVe39lSFfApJ6xdAXMhTLuseS/dunSFTBnz/iIng/eV0tXwEQrOXgljcEYW4KQ7Ul1XyXrVsDE/5tT954VK2DyeN289f2dlQmeyAEIGBAwIGAQMCBgQMAgYEDAgIABAYOAAQEDAgYBAwIGBAwIGAQMCBgQMCBgEDAgYEDAIGBAwICAAQGDgAEBA737Buygd5D5vR2oAAAAAElFTkSuQmCC",
+      "variant": "header",
+      "fit": "none"
+     },
+     {
+      "id": "l_none",
+      "component": "Text",
+      "text": "none",
+      "variant": "caption"
+     },
+     {
+      "id": "c_scaleDown",
+      "component": "Column",
+      "weight": 1,
+      "align": "center",
+      "children": [
+       "i_scaleDown",
+       "l_scaleDown"
+      ]
+     },
+     {
+      "id": "i_scaleDown",
+      "component": "Image",
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAACgCAIAAADywSLLAAADLUlEQVR42u3drVICURiA4YND4iLYSiabzGSCyWD2EgxehNnsdRBIBpPBsp1sNjjjMAsuKyycn32epDOOskdfv7NHBkef83mgXIuHqUUo2JUlAAEDAgYEDAIGBAwIGBAwCBgQMCBgEDAgYEDAgIBBwICAAQEDAgYBAwIGBAwCBgQMCBgQMAgYEDAgYEDAIGAglpH/D1yMm82m40dOnnzTBUw+xepZwJTWrZIFTELd1nXd8VNVVaVkARM53e7FHtezjAVM/+n21W3HkmUsYFJPV8YC5lzpXqbbLiXLWMD8o95Y6bZkrOHgmVjkUu/uw/h6fPOdMoHJIF2j2ASmkHqNYhOYA/Umm27LKDaHTWD15lRv46GawwJWb071aljA5F2vhgWs3rzr1bCA1Zt3vRoWsHpLoGEBD04x9RZ5OQKmbfwW+eP+e1GGsIC9Dk7eNCxgt75uhhGwe0UXKGBsnm2kBWz81i4TATt5diKNgEHAGL+GsIABATt8Do6jBYxTWRcuYEDAjq8cZSFgEDAgYPtnu2gEDAK2BCBgQMCAgIMTrOAcS8CAgAEBAwIGAQMCBk4yXsyerUKfVktr0GI9/bAIJjAgYBAwIGBAwCBgQMBDNLl+/Xmjqiqr0ViK95eJ1RAwIGAQMCBgQMDBOVZwgiVgQMCAgO2i7Z8RMAiYE6aQC0fA+e2isX8WMCBgR1mOrwQMCNgQNn4RsFNZlylgHEcHh88CZuDTyfgVcOFDuOAf8e1LM34FbCNt84yAnUg7eRYw7hXd+grYEC7wZtitr4A1rF4ErGH1ChgNq1fAlNywegVMrg2rV8DsbzjxjBuPUL0CpvkkrWQbbjww9aZgNLtdW4VEfK2W2+/WdS1dTGCjWL0CJlLDETPe/erqtYXmmO30JTfVe39lSFfApJ6xdAXMhTLuseS/dunSFTBnz/iIng/eV0tXwEQrOXgljcEYW4KQ7Ul1XyXrVsDE/5tT954VK2DyeN289f2dlQmeyAEIGBAwIGAQMCBgQMAgYEDAgIABAYOAAQEDAgYBAwIGBAwIGAQMCBgQMCBgEDAgYEDAIGBAwICAAQGDgAEBA737Buygd5D5vR2oAAAAAElFTkSuQmCC",
+      "variant": "header",
+      "fit": "scaleDown"
+     },
+     {
+      "id": "l_scaleDown",
+      "component": "Text",
+      "text": "scaleDown",
+      "variant": "caption"
+     },
+     {
+      "id": "c_gap",
+      "component": "Column",
+      "weight": 1,
+      "children": []
+     },
+     {
+      "id": "t2",
+      "component": "Text",
+      "text": "variant: icon, avatar (avatar.png), smallFeature (fit chart, at most 100 px wide)",
+      "variant": "caption"
+     },
+     {
+      "id": "vars",
+      "component": "Row",
+      "align": "center",
+      "children": [
+       "ic",
+       "av",
+       "sm"
+      ]
+     },
+     {
+      "id": "ic",
+      "component": "Image",
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAABCklEQVR42u2YsRWDMAxEiZ6qDJYqszBMZskQmSh12hSBGHRGZ3SU8JD/t4WwdbnNr2nky6bBLwlIQAISkEBtAe8R9Dm/f96/P67sAkvo30+xGn4Mej8NO5g+8kovgd0oEAfLokc51P4PQHIgGKTwCqDKSDCU9kISkEBZAeCmMhKqdgpBFiEYpPxHHJy/+BpaYg5AMtCyygiqiDm2FLZsy0gP9S0aA7RV+oGqjEpgGqU3ul6I4J+Hp/QVgTLO0NWKmHh6SyLY7rV0+mBYZ0CPLIXx0O8byNjotw5nhPSbBjVO+vahz74XSpz+RgBjpm/BOG8KkUz/XxgdaDgFqPJnHUkpJAEJSEACtQU+XsdzCurCidEAAAAASUVORK5CYII=",
+      "variant": "icon"
+     },
+     {
+      "id": "av",
+      "component": "Image",
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAABCklEQVR42u2YsRWDMAxEiZ6qDJYqszBMZskQmSh12hSBGHRGZ3SU8JD/t4WwdbnNr2nky6bBLwlIQAISkEBtAe8R9Dm/f96/P67sAkvo30+xGn4Mej8NO5g+8kovgd0oEAfLokc51P4PQHIgGKTwCqDKSDCU9kISkEBZAeCmMhKqdgpBFiEYpPxHHJy/+BpaYg5AMtCyygiqiDm2FLZsy0gP9S0aA7RV+oGqjEpgGqU3ul6I4J+Hp/QVgTLO0NWKmHh6SyLY7rV0+mBYZ0CPLIXx0O8byNjotw5nhPSbBjVO+vahz74XSpz+RgBjpm/BOG8KkUz/XxgdaDgFqPJnHUkpJAEJSEACtQU+XsdzCurCidEAAAAASUVORK5CYII=",
+      "variant": "avatar",
+      "fit": "cover"
+     },
+     {
+      "id": "sm",
+      "component": "Image",
+      "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUAAAACgCAIAAADywSLLAAADLUlEQVR42u3drVICURiA4YND4iLYSiabzGSCyWD2EgxehNnsdRBIBpPBsp1sNjjjMAsuKyycn32epDOOskdfv7NHBkef83mgXIuHqUUo2JUlAAEDAgYEDAIGBAwIGBAwCBgQMCBgEDAgYEDAgIBBwICAAQEDAgYBAwIGBAwCBgQMCBgQMAgYEDAgYEDAIGAglpH/D1yMm82m40dOnnzTBUw+xepZwJTWrZIFTELd1nXd8VNVVaVkARM53e7FHtezjAVM/+n21W3HkmUsYFJPV8YC5lzpXqbbLiXLWMD8o95Y6bZkrOHgmVjkUu/uw/h6fPOdMoHJIF2j2ASmkHqNYhOYA/Umm27LKDaHTWD15lRv46GawwJWb071aljA5F2vhgWs3rzr1bCA1Zt3vRoWsHpLoGEBD04x9RZ5OQKmbfwW+eP+e1GGsIC9Dk7eNCxgt75uhhGwe0UXKGBsnm2kBWz81i4TATt5diKNgEHAGL+GsIABATt8Do6jBYxTWRcuYEDAjq8cZSFgEDAgYPtnu2gEDAK2BCBgQMCAgIMTrOAcS8CAgAEBAwIGAQMCBk4yXsyerUKfVktr0GI9/bAIJjAgYBAwIGBAwCBgQMBDNLl+/Xmjqiqr0ViK95eJ1RAwIGAQMCBgQMDBOVZwgiVgQMCAgO2i7Z8RMAiYE6aQC0fA+e2isX8WMCBgR1mOrwQMCNgQNn4RsFNZlylgHEcHh88CZuDTyfgVcOFDuOAf8e1LM34FbCNt84yAnUg7eRYw7hXd+grYEC7wZtitr4A1rF4ErGH1ChgNq1fAlNywegVMrg2rV8DsbzjxjBuPUL0CpvkkrWQbbjww9aZgNLtdW4VEfK2W2+/WdS1dTGCjWL0CJlLDETPe/erqtYXmmO30JTfVe39lSFfApJ6xdAXMhTLuseS/dunSFTBnz/iIng/eV0tXwEQrOXgljcEYW4KQ7Ul1XyXrVsDE/5tT954VK2DyeN289f2dlQmeyAEIGBAwIGAQMCBgQMAgYEDAgIABAYOAAQEDAgYBAwIGBAwIGAQMCBgQMCBgEDAgYEDAIGBAwICAAQGDgAEBA737Buygd5D5vR2oAAAAAElFTkSuQmCC",
+      "variant": "smallFeature"
+     },
+     {
+      "id": "t3",
+      "component": "Text",
+      "text": "failed: an https URL with no loader for it, and an undecodable data: URL",
+      "variant": "caption"
+     },
+     {
+      "id": "states",
+      "component": "Row",
+      "children": [
+       "s1",
+       "s2"
+      ]
+     },
+     {
+      "id": "s1",
+      "component": "Image",
+      "url": "https://example.com/photo.jpg",
+      "variant": "smallFeature"
+     },
+     {
+      "id": "s2",
+      "component": "Image",
+      "url": "data:image/png;base64,AAAA",
+      "variant": "smallFeature"
+     }
+    ]
+   }
+  }
+ ]
+}

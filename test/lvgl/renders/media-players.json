@@ -1,0 +1,68 @@
+{
+ "name": "Video and AudioPlayer",
+ "description": "Adapter render fixture, written by tools/gen_test_images.py: Video (poster-16x9.jpg, placeholder) and AudioPlayer as drawn without a MediaPlayer: picture or description above disabled controls.",
+ "messages": [
+  {
+   "version": "1.0",
+   "createSurface": {
+    "surfaceId": "media-players",
+    "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
+   }
+  },
+  {
+   "version": "1.0",
+   "updateComponents": {
+    "surfaceId": "media-players",
+    "components": [
+     {
+      "id": "root",
+      "component": "Column",
+      "children": [
+       "h1",
+       "v1",
+       "h2",
+       "v2",
+       "h3",
+       "a1"
+      ]
+     },
+     {
+      "id": "h1",
+      "component": "Text",
+      "text": "Video with a poster",
+      "variant": "caption"
+     },
+     {
+      "id": "v1",
+      "component": "Video",
+      "url": "https://example.com/trailer.mp4",
+      "posterUrl": "data:image/jpeg;base64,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"
+     },
+     {
+      "id": "h2",
+      "component": "Text",
+      "text": "Video without a poster",
+      "variant": "caption"
+     },
+     {
+      "id": "v2",
+      "component": "Video",
+      "url": "https://example.com/clip.mp4"
+     },
+     {
+      "id": "h3",
+      "component": "Text",
+      "text": "AudioPlayer",
+      "variant": "caption"
+     },
+     {
+      "id": "a1",
+      "component": "AudioPlayer",
+      "url": "https://example.com/episode.mp3",
+      "description": "Episode 12: Building for small screens"
+     }
+    ]
+   }
+  }
+ ]
+}
