@@ -1,8 +1,8 @@
 // Copyright 2026 The a2ui-lvgl Authors
 // SPDX-License-Identifier: Apache-2.0
 //
-// Text (Markdown subset, see markdown.h) and Icon (symbol glyphs, or an
-// svgPath filled by svg_path.h).
+// Text (Markdown subset, see markdown.h) and Icon (Material icon path data
+// for catalog names, or an svgPath, filled by svg_path.h).
 //
 // Text renders plain content as an lv_label and switches to an lv_spangroup
 // only when the Markdown needs several fonts or blocks. Neither sets a
@@ -15,10 +15,8 @@
 #include "a2ui_lvgl/basic_catalog.h"
 #include "a2ui_lvgl/markdown.h"
 #include "basic_components.h"
-#include "svg_path.h"
-
-// Public in LVGL 9 but declared only in its private headers.
-extern "C" void lv_image_cache_drop(const void* src);
+#include "icon_paths.h"
+#include "path_icon.h"
 
 namespace a2ui_lvgl {
 namespace basic {
@@ -310,65 +308,70 @@ std::string svg_path_of(const NodeView& view) {
   return m && m->is_string() ? m->as_string() : std::string();
 }
 
+bool is_svg_path_name(const NodeView& view) {
+  const a2ui::PropValue* p = view.prop("name");
+  if (p && p->is_object()) return true;
+  return view.value("name").is_object();
+}
+
 /**
- * Icon: a label with a symbol glyph for a catalog name, or, for an svgPath
- * name, a box of Theme::icon_size pixels showing the path as an A8 mask
- * (svg_path.h) tinted with the inherited text colour.
+ * Icon. A catalog name is drawn from its Material icon's path data
+ * (icon_paths.h), an svgPath name from its own path, both filled into a
+ * Theme::icon_size alpha mask (shared per surface, path_icon.h) and tinted
+ * with the inherited text colour. A name the catalog does not have, or path
+ * data with nothing to draw, shows help_outline, as the upstream renderers
+ * do. When the application's Services::icon_glyph returns a glyph for a
+ * name, that glyph is shown in a label instead (Theme::icon font).
  */
 class Icon : public ComponentInstance {
  public:
-  ~Icon() override { drop_mask(); }
-
   lv_obj_t* mount(NodeView& view, lv_obj_t* parent) override {
     parent_ = parent;
-    obj_ = make_glyph(view);
+    obj_ = make_path_box(view);
     return obj_;
   }
 
+  void unmount(NodeView&) override { icon_.release(); }
+
   void update(NodeView& view) override {
-    const std::string path = svg_path_of(view);
     const int32_t size = view.theme().icon_size > 0 ? view.theme().icon_size : 24;
-    if (path != path_ || size != mask_size_) {
-      path_ = path;
-      drop_mask();
-      if (!path.empty() && render_svg_path(path, size, &mask_)) {
-        mask_size_ = size;
-        image_.header.magic = LV_IMAGE_HEADER_MAGIC;
-        image_.header.cf = LV_COLOR_FORMAT_A8;
-        image_.header.w = static_cast<uint32_t>(size);
-        image_.header.h = static_cast<uint32_t>(size);
-        image_.header.stride = static_cast<uint32_t>(size);
-        image_.data_size = static_cast<uint32_t>(mask_.size());
-        image_.data = mask_.data();
-      }
-    }
-    const bool use_path = !mask_.empty();
-    if (use_path != is_path_) {
-      lv_obj_t* replacement = use_path ? make_path_box(view) : make_glyph(view);
-      view.swap_obj(replacement);
-      obj_ = replacement;
-      is_path_ = use_path;
-    }
-    if (use_path) {
-      name_.clear();
-      lv_obj_set_size(obj_, mask_size_, mask_size_);
-      lv_obj_invalidate(obj_);
-      return;
-    }
+    svg_ = is_svg_path_name(view);
+    path_ = svg_ ? svg_path_of(view) : std::string();
     const a2ui::Json& v = view.value("name");
-    name_ = v.is_string() ? v.as_string() : std::string();
+    name_ = !svg_ && v.is_string() ? v.as_string() : std::string();
+
     const char* glyph = nullptr;
     if (!name_.empty() && view.surface().services().icon_glyph) glyph = view.surface().services().icon_glyph(name_);
-    if (!glyph || !*glyph) glyph = name_.empty() ? kFallbackGlyph : basic_icon_glyph(name_);
-    set_label_text(obj_, glyph);
+    const bool use_glyph = glyph && *glyph;
+    if (use_glyph != is_glyph_) {
+      lv_obj_t* replacement = use_glyph ? make_glyph(view) : make_path_box(view);
+      if (!use_glyph) icon_.set(nullptr);
+      view.swap_obj(replacement);
+      obj_ = replacement;
+      is_glyph_ = use_glyph;
+    }
+    if (use_glyph) {
+      icon_.set(nullptr);
+      known_ = true;
+      set_label_text(obj_, glyph);
+      return;
+    }
+    const char* data = svg_ ? path_.c_str() : icon_paths::catalog_icon(name_.c_str());
+    a2ui::Ref<IconMask> mask;
+    if (data && *data) mask = icon_mask(view.surface(), data, size);
+    known_ = mask != nullptr;
+    if (!mask) mask = icon_mask(view.surface(), icon_paths::kHelpOutline, size);
+    icon_.set(std::move(mask));
   }
 
   void describe(const NodeView&, a2ui::Json* out) const override {
-    if (is_path_) {
+    if (svg_) {
       out->set("name", a2ui::Json::object({{"svgPath", a2ui::Json(path_)}}));
     } else {
       out->set("name", a2ui::Json(name_));
     }
+    // False when the name or path could not be drawn and help_outline shows instead.
+    out->set("known", a2ui::Json(known_));
   }
 
   void infer_accessibility(const NodeView&, Accessibility* out) const override {
@@ -388,48 +391,19 @@ class Icon : public ComponentInstance {
 
   lv_obj_t* make_path_box(NodeView& view) {
     const Styles& s = styles(view);
-    lv_obj_t* box = lv_obj_create(parent_);
-    lv_obj_remove_style_all(box);
+    lv_obj_t* box = icon_.create(parent_);
     lv_obj_add_style(box, const_cast<lv_style_t*>(&s.leaf), 0);
-    lv_obj_set_clickable(box, false);
-    lv_obj_set_scrollable(box, false);
-    add_event<Icon, &Icon::on_draw>(box, LV_EVENT_DRAW_MAIN, this);
     return box;
-  }
-
-  void on_draw(lv_event_t* e) {
-    if (mask_.empty()) return;
-    lv_obj_t* box = lv_event_get_current_target_obj(e);
-    lv_draw_image_dsc_t d;
-    lv_draw_image_dsc_init(&d);
-    d.src = &image_;
-    d.recolor = lv_obj_get_style_text_color_filtered(box, LV_PART_MAIN);
-    d.recolor_opa = LV_OPA_COVER;
-    d.opa = lv_obj_get_style_text_opa(box, LV_PART_MAIN);
-    lv_area_t area;
-    lv_obj_get_content_coords(box, &area);
-    area.x2 = area.x1 + mask_size_ - 1;
-    area.y2 = area.y1 + mask_size_ - 1;
-    lv_draw_image(lv_event_get_layer(e), &d, &area);
-  }
-
-  /** Frees the mask; LVGL may cache an image by its source address. */
-  void drop_mask() {
-    if (!mask_.empty()) lv_image_cache_drop(&image_);
-    mask_.clear();
-    mask_.shrink_to_fit();
-    mask_size_ = 0;
-    image_ = lv_image_dsc_t{};
   }
 
   lv_obj_t* parent_ = nullptr;
   lv_obj_t* obj_ = nullptr;
-  bool is_path_ = false;
+  MaskIcon icon_;
+  bool is_glyph_ = false;
+  bool svg_ = false;
+  bool known_ = false;
   std::string name_;
   std::string path_;
-  std::vector<uint8_t> mask_;
-  int32_t mask_size_ = 0;
-  lv_image_dsc_t image_{};
 };
 
 }  // namespace
@@ -438,6 +412,8 @@ std::unique_ptr<ComponentInstance> make_text() { return std::make_unique<Text>()
 std::unique_ptr<ComponentInstance> make_icon() { return std::make_unique<Icon>(); }
 
 }  // namespace basic
+
+const char* basic_icon_path(const std::string& name) { return basic::icon_paths::catalog_icon(name.c_str()); }
 
 const char* basic_icon_glyph(const std::string& name) {
   for (const auto& e : basic::kIcons) {

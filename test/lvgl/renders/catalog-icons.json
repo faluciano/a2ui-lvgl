@@ -1,0 +1,430 @@
+{
+ "name": "Catalog icons",
+ "description": "Adapter render fixture: every basic catalog Icon name, drawn from Material icon path data.",
+ "messages": [
+  {
+   "version": "1.0",
+   "createSurface": {
+    "surfaceId": "catalog-icons",
+    "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
+   }
+  },
+  {
+   "version": "1.0",
+   "updateComponents": {
+    "surfaceId": "catalog-icons",
+    "components": [
+     {
+      "id": "root",
+      "component": "Column",
+      "children": [
+       "r0",
+       "r1",
+       "r2",
+       "r3",
+       "r4",
+       "r5",
+       "cap"
+      ]
+     },
+     {
+      "id": "r0",
+      "component": "Row",
+      "children": [
+       "i_accountCircle",
+       "i_add",
+       "i_arrowBack",
+       "i_arrowForward",
+       "i_attachFile",
+       "i_calendarToday",
+       "i_call",
+       "i_camera",
+       "i_check",
+       "i_close"
+      ]
+     },
+     {
+      "id": "i_accountCircle",
+      "component": "Icon",
+      "name": "accountCircle"
+     },
+     {
+      "id": "i_add",
+      "component": "Icon",
+      "name": "add"
+     },
+     {
+      "id": "i_arrowBack",
+      "component": "Icon",
+      "name": "arrowBack"
+     },
+     {
+      "id": "i_arrowForward",
+      "component": "Icon",
+      "name": "arrowForward"
+     },
+     {
+      "id": "i_attachFile",
+      "component": "Icon",
+      "name": "attachFile"
+     },
+     {
+      "id": "i_calendarToday",
+      "component": "Icon",
+      "name": "calendarToday"
+     },
+     {
+      "id": "i_call",
+      "component": "Icon",
+      "name": "call"
+     },
+     {
+      "id": "i_camera",
+      "component": "Icon",
+      "name": "camera"
+     },
+     {
+      "id": "i_check",
+      "component": "Icon",
+      "name": "check"
+     },
+     {
+      "id": "i_close",
+      "component": "Icon",
+      "name": "close"
+     },
+     {
+      "id": "r1",
+      "component": "Row",
+      "children": [
+       "i_delete",
+       "i_download",
+       "i_edit",
+       "i_event",
+       "i_error",
+       "i_fastForward",
+       "i_favorite",
+       "i_favoriteOff",
+       "i_folder",
+       "i_help"
+      ]
+     },
+     {
+      "id": "i_delete",
+      "component": "Icon",
+      "name": "delete"
+     },
+     {
+      "id": "i_download",
+      "component": "Icon",
+      "name": "download"
+     },
+     {
+      "id": "i_edit",
+      "component": "Icon",
+      "name": "edit"
+     },
+     {
+      "id": "i_event",
+      "component": "Icon",
+      "name": "event"
+     },
+     {
+      "id": "i_error",
+      "component": "Icon",
+      "name": "error"
+     },
+     {
+      "id": "i_fastForward",
+      "component": "Icon",
+      "name": "fastForward"
+     },
+     {
+      "id": "i_favorite",
+      "component": "Icon",
+      "name": "favorite"
+     },
+     {
+      "id": "i_favoriteOff",
+      "component": "Icon",
+      "name": "favoriteOff"
+     },
+     {
+      "id": "i_folder",
+      "component": "Icon",
+      "name": "folder"
+     },
+     {
+      "id": "i_help",
+      "component": "Icon",
+      "name": "help"
+     },
+     {
+      "id": "r2",
+      "component": "Row",
+      "children": [
+       "i_home",
+       "i_info",
+       "i_locationOn",
+       "i_lock",
+       "i_lockOpen",
+       "i_mail",
+       "i_menu",
+       "i_moreVert",
+       "i_moreHoriz",
+       "i_notificationsOff"
+      ]
+     },
+     {
+      "id": "i_home",
+      "component": "Icon",
+      "name": "home"
+     },
+     {
+      "id": "i_info",
+      "component": "Icon",
+      "name": "info"
+     },
+     {
+      "id": "i_locationOn",
+      "component": "Icon",
+      "name": "locationOn"
+     },
+     {
+      "id": "i_lock",
+      "component": "Icon",
+      "name": "lock"
+     },
+     {
+      "id": "i_lockOpen",
+      "component": "Icon",
+      "name": "lockOpen"
+     },
+     {
+      "id": "i_mail",
+      "component": "Icon",
+      "name": "mail"
+     },
+     {
+      "id": "i_menu",
+      "component": "Icon",
+      "name": "menu"
+     },
+     {
+      "id": "i_moreVert",
+      "component": "Icon",
+      "name": "moreVert"
+     },
+     {
+      "id": "i_moreHoriz",
+      "component": "Icon",
+      "name": "moreHoriz"
+     },
+     {
+      "id": "i_notificationsOff",
+      "component": "Icon",
+      "name": "notificationsOff"
+     },
+     {
+      "id": "r3",
+      "component": "Row",
+      "children": [
+       "i_notifications",
+       "i_pause",
+       "i_payment",
+       "i_person",
+       "i_phone",
+       "i_photo",
+       "i_play",
+       "i_print",
+       "i_refresh",
+       "i_rewind"
+      ]
+     },
+     {
+      "id": "i_notifications",
+      "component": "Icon",
+      "name": "notifications"
+     },
+     {
+      "id": "i_pause",
+      "component": "Icon",
+      "name": "pause"
+     },
+     {
+      "id": "i_payment",
+      "component": "Icon",
+      "name": "payment"
+     },
+     {
+      "id": "i_person",
+      "component": "Icon",
+      "name": "person"
+     },
+     {
+      "id": "i_phone",
+      "component": "Icon",
+      "name": "phone"
+     },
+     {
+      "id": "i_photo",
+      "component": "Icon",
+      "name": "photo"
+     },
+     {
+      "id": "i_play",
+      "component": "Icon",
+      "name": "play"
+     },
+     {
+      "id": "i_print",
+      "component": "Icon",
+      "name": "print"
+     },
+     {
+      "id": "i_refresh",
+      "component": "Icon",
+      "name": "refresh"
+     },
+     {
+      "id": "i_rewind",
+      "component": "Icon",
+      "name": "rewind"
+     },
+     {
+      "id": "r4",
+      "component": "Row",
+      "children": [
+       "i_search",
+       "i_send",
+       "i_settings",
+       "i_share",
+       "i_shoppingCart",
+       "i_skipNext",
+       "i_skipPrevious",
+       "i_star",
+       "i_starHalf",
+       "i_starOff"
+      ]
+     },
+     {
+      "id": "i_search",
+      "component": "Icon",
+      "name": "search"
+     },
+     {
+      "id": "i_send",
+      "component": "Icon",
+      "name": "send"
+     },
+     {
+      "id": "i_settings",
+      "component": "Icon",
+      "name": "settings"
+     },
+     {
+      "id": "i_share",
+      "component": "Icon",
+      "name": "share"
+     },
+     {
+      "id": "i_shoppingCart",
+      "component": "Icon",
+      "name": "shoppingCart"
+     },
+     {
+      "id": "i_skipNext",
+      "component": "Icon",
+      "name": "skipNext"
+     },
+     {
+      "id": "i_skipPrevious",
+      "component": "Icon",
+      "name": "skipPrevious"
+     },
+     {
+      "id": "i_star",
+      "component": "Icon",
+      "name": "star"
+     },
+     {
+      "id": "i_starHalf",
+      "component": "Icon",
+      "name": "starHalf"
+     },
+     {
+      "id": "i_starOff",
+      "component": "Icon",
+      "name": "starOff"
+     },
+     {
+      "id": "r5",
+      "component": "Row",
+      "children": [
+       "i_stop",
+       "i_upload",
+       "i_visibility",
+       "i_visibilityOff",
+       "i_volumeDown",
+       "i_volumeMute",
+       "i_volumeOff",
+       "i_volumeUp",
+       "i_warning"
+      ]
+     },
+     {
+      "id": "i_stop",
+      "component": "Icon",
+      "name": "stop"
+     },
+     {
+      "id": "i_upload",
+      "component": "Icon",
+      "name": "upload"
+     },
+     {
+      "id": "i_visibility",
+      "component": "Icon",
+      "name": "visibility"
+     },
+     {
+      "id": "i_visibilityOff",
+      "component": "Icon",
+      "name": "visibilityOff"
+     },
+     {
+      "id": "i_volumeDown",
+      "component": "Icon",
+      "name": "volumeDown"
+     },
+     {
+      "id": "i_volumeMute",
+      "component": "Icon",
+      "name": "volumeMute"
+     },
+     {
+      "id": "i_volumeOff",
+      "component": "Icon",
+      "name": "volumeOff"
+     },
+     {
+      "id": "i_volumeUp",
+      "component": "Icon",
+      "name": "volumeUp"
+     },
+     {
+      "id": "i_warning",
+      "component": "Icon",
+      "name": "warning"
+     },
+     {
+      "id": "cap",
+      "component": "Text",
+      "text": "All 59 basic catalog icon names, in catalog order",
+      "variant": "caption"
+     }
+    ]
+   }
+  }
+ ]
+}

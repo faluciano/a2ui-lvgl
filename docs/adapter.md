@@ -81,11 +81,11 @@ with the basic catalog; replace any entry with your own widget.
 
 ```cpp
 a2ui_lvgl::ComponentRegistry registry = a2ui_lvgl::basic_registry();  // copy
-registry.add({"Video", "", [] { return std::make_unique<MyPosterView>(); }});
+registry.add({"Video", "", [] { return std::make_unique<MyVideoView>(); }});
 config.registry = &registry;
 ```
 
-`MyPosterView` derives from `a2ui_lvgl::ComponentInstance`
+`MyVideoView` derives from `a2ui_lvgl::ComponentInstance`
 (`a2ui_lvgl/component.h`). The basic catalog widgets under
 `components/a2ui_lvgl/src/catalog/basic/` are the reference.
 
@@ -168,19 +168,92 @@ config.theme = &theme;
 ## Host hooks
 
 Host hooks (`SurfaceConfig::services`): an `ImageLoader` for `Image`
-pixels, a text-focus hook to attach an on-screen `lv_keyboard`, a live-region
+pixels and `Video` posters, a `MediaPlayer` for `Video` and `AudioPlayer`, a
+text-focus hook to attach an on-screen `lv_keyboard`, a live-region
 announcer, and an icon glyph mapper. Accessibility attributes (explicit
 `@accessibility` over values inferred from visible text) are kept per view
 and read with `a2ui_lvgl::accessibility_of(lv_obj_t*)`; LVGL itself has no
 accessibility API.
 
+### Images
+
+An `ImageLoader` (`a2ui_lvgl/image_loader.h`) gets each validated URL with
+the box size the `variant` asks for, and answers with anything
+`lv_image_set_src` takes, now or later. Sizes follow the upstream
+renderers (Flutter and Angular), from the theme's `Theme::image_*`: `icon`
+is a 24 px square, `avatar` a 40 px circle and `header` a full-width band
+200 px high. Every other variant shows the picture at its own size and
+aspect ratio, never wider than the space it has: `smallFeature` at most
+100 px wide, `largeFeature` at most 400 px high, `mediumFeature` (and no
+variant) as it is. `fit` maps to LVGL's inner alignment and matters in the
+fixed boxes (`fill` stretches, `contain`, `cover`, `none` centres at native
+size, `scaleDown` is `contain` that never enlarges). Until the picture
+arrives the box is a placeholder with an image mark (the fixed box for
+`icon`, `avatar` and `header`, a 100 px square for `smallFeature`, otherwise
+full width and 150 px high);
+a refused URL or a failed load shows a broken-image mark.
+
+`DataUrlImageLoader` decodes `data:` URLs (base64 or percent-encoded) with
+LVGL's decoders: PNG (`LV_USE_LODEPNG`), baseline JPEG (`LV_USE_TJPGD` with
+`LV_USE_FS_MEMFS`) and LVGL's own image binary. It decodes once, keeps the
+pixels while the image is shown, and passes other URLs to the loader you
+give it:
+
+```cpp
+static MyHttpLoader http;                          // yours: http(s) URLs
+static a2ui_lvgl::DataUrlImageLoader images(&http);  // data: URLs, then `http`
+config.services.image_loader = &images;
+```
+
+Pictures are capped at 512 KB encoded and 2048 x 2048 pixels (constructor
+arguments). LVGL's software scaler leaves out the last half source pixel at
+the right and bottom edges when it enlarges.
+
+### Video and AudioPlayer
+
+The library draws both components as the upstream renderers do: a `Video`
+is a 16:9 frame showing its poster (through the `ImageLoader`, `cover` fit)
+and then the frames you deliver; an `AudioPlayer` shows its description.
+Both have a play/pause button, a progress bar and `0:12 / 1:35`. Playback
+is yours, through a `MediaPlayer` (`a2ui_lvgl/media_player.h`):
+
+```cpp
+class MyPlayer : public a2ui_lvgl::MediaPlayer {
+ public:
+  a2ui::Ref<a2ui_lvgl::MediaSession> open(const a2ui_lvgl::MediaRequest& request,
+                                          a2ui_lvgl::MediaStateListener on_state) override;
+};
+```
+
+`open` returns a session (`play`, `pause`, and `seek` when `can_seek()`),
+or null when the URL cannot be played. The session reports `MediaState`
+(status, position, duration and, for a video, the current frame) through
+`on_state` on the LVGL task. Dropping the session (the component unmounts or
+its URL changes) must stop playback. The bar is draggable only when the
+session can seek and the duration is known. `examples/media_surface` has a
+complete demo player.
+
+### Icons
+
+Every name in the catalog's `Icon` enum is drawn from the Material Icons path
+that the upstream Flutter renderer uses for it (Apache-2.0, see `NOTICE`),
+as an alpha mask tinted with the text colour; a `{"svgPath": ...}` icon is
+drawn the same way. A name with nothing to draw shows `help_outline`, as
+upstream does. Masks are cached per surface and size. To use font glyphs
+instead, set `services.icon_glyph` (`a2ui_lvgl::basic_icon_glyph` maps
+names to `LV_SYMBOL_*`); names it returns null for are still drawn as
+paths.
+
 ## Limitations
 
-- `Video` and `AudioPlayer` render nothing (no media pipeline); register an
-  implementation of your own to show a poster or a player.
+- `Video` and `AudioPlayer` have no decoder of their own: they play through
+  the application's `MediaPlayer`, and without one show the poster or
+  description above disabled controls. A `Video` frame box is always 16:9.
 - `Image` shows a placeholder box sized by its variant until the
   application's `ImageLoader` delivers pixels; URLs are validated with the
-  catalog's media URL rules first.
+  catalog's media URL rules first. `DataUrlImageLoader` decodes PNG,
+  baseline JPEG (not progressive) and LVGL binaries; BMP, GIF, WebP and SVG
+  need a loader of your own.
 - `Text` renders a Markdown subset (headings, emphasis, code, lists,
   quotes, links as text, images as alt text, raw HTML as text). Bold, italic
   and code runs need the theme to provide those fonts; the built-in
@@ -191,11 +264,11 @@ accessibility API.
   symbols by default; glyphs outside both the theme's fonts and its fallback
   (most emoji, non-Latin scripts) show as boxes
   ([Missing glyphs and fallback fonts](#missing-glyphs-and-fallback-fonts)).
-- `Icon` maps names to `LV_SYMBOL_*` glyphs with ASCII stand-ins. An
+- `Icon` draws each catalog name from its Material Icons path. An
   `svgPath` icon is filled (nonzero rule, antialiased) from its 24 x 24 view
   box into a `Theme::icon_size` alpha mask (576 bytes at 24 px) and tinted
   with the text colour. Path data is drawn up to its first error; data with
-  nothing to draw shows a bullet. Strokes and other SVG elements are not
+  nothing to draw shows `help_outline`. Strokes and other SVG elements are not
   supported (the catalog has only path data).
 - `DateTimeInput` uses `lv_calendar` and hour/minute rollers; ISO 8601
   zone designators are kept verbatim, never converted. `min` and `max`

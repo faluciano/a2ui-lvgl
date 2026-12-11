@@ -42,6 +42,12 @@
 #define LV_USE_THEME_DEFAULT 1
 #define LV_USE_OBSERVER 1
 
+// Image decoders for DataUrlImageLoader tests and renders.
+#define LV_USE_LODEPNG 1
+#define LV_USE_TJPGD 1
+#define LV_USE_FS_MEMFS 1
+#define LV_FS_MEMFS_LETTER 'M'
+
 #define LV_USE_SDL 0
 #define LV_USE_X11 0
 #define LV_USE_LINUX_FBDEV 0
